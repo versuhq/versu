@@ -16,6 +16,7 @@ jobs:
 
     permissions:
       contents: read
+      id-token: write
 
     steps:
       - name: Checkout
@@ -36,12 +37,6 @@ jobs:
 
       - name: Test all packages
         run: npm test
-
-      - name: Configure npm auth
-        run: |
-          npm config set //registry.npmjs.org/:_authToken=${NPM_TOKEN}
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Publish workspaces
         env:
