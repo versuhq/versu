@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [4.0.1](https://github.com/versuhq/versu/compare/@versu/action@4.0.0...@versu/action@4.0.1) - 2026-11-29
+
+### 📝 Documentation
+
+- Reference versuhq/versu@v4 in examples ([6e2b796](https://github.com/versuhq/versu/commit/6e2b796bada7920058d7e6b3a8a2159951992514)) (action)
+
 ## [4.0.0](https://github.com/versuhq/versu/compare/@versu/action@3.2.0...@versu/action@4.0.0) - 2026-11-29
 
 ### ✨ Features

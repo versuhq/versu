@@ -11,6 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🚀 Module Releases
 
+- [versu](./CHANGELOG.md) - [3.3.1](https://github.com/versuhq/versu/compare/versu@3.3.0...versu@3.3.1)
+- [@versu/action](packages/action/CHANGELOG.md) - [4.0.1](https://github.com/versuhq/versu/compare/@versu/action@4.0.0...@versu/action@4.0.1)
+- [@versu/cli](packages/cli/CHANGELOG.md) - [4.0.1](https://github.com/versuhq/versu/compare/@versu/cli@4.0.0...@versu/cli@4.0.1)
+- [@versu/core](packages/core/CHANGELOG.md) - [4.0.1](https://github.com/versuhq/versu/compare/@versu/core@4.0.0...@versu/core@4.0.1)
+
+## 📝 Other Changes
+
+#### 🔁 CI
+
+- Publish to npm with trusted publishing ([b231be1](https://github.com/versuhq/versu/commit/b231be1246fb63e21e1fb1d67162f2e6f6da4b10))
+- Release with versuhq/versu@v4 ([350329c](https://github.com/versuhq/versu/commit/350329cfb4c9a1eac6413550b554fc75bd83d12e))
+
+## 2026-11-29
+
+### 🚀 Module Releases
+
 - [versu](./CHANGELOG.md) - [3.3.0](https://github.com/versuhq/versu/compare/versu@3.2.0...versu@3.3.0)
 - [@versu/action](packages/action/CHANGELOG.md) - [4.0.0](https://github.com/versuhq/versu/compare/@versu/action@3.2.0...@versu/action@4.0.0)
 - [@versu/cli](packages/cli/CHANGELOG.md) - [4.0.0](https://github.com/versuhq/versu/compare/@versu/cli@3.2.0...@versu/cli@4.0.0)
