@@ -74,38 +74,42 @@ versu run --adapter gradle
 
 ## Command Reference
 
-### `versu run <repositoryRoot> [options]`
+### `versu run` subcommands
 
-Calculate and apply semantic version changes.
+| Command | What it does |
+| ------- | ------------ |
+| `versu run full [repositoryRoot]` | Releases in one go: computes and writes the new versions, changelogs and release notes, then commits, pushes and tags. |
+| `versu run [repositoryRoot]` | Same as `versu run full`. |
+| `versu run prepare [repositoryRoot]` | First stage of a [two-stage release](#two-stage-release): writes versions, changelogs and release notes and saves the release state, without any git operations. |
+| `versu run finalize [repositoryRoot]` | Second stage: checks the prepared release, then commits everything (including changes made since prepare), pushes and tags. |
 
-**Arguments:**
-
-- `<repositoryRoot>` - Path to the repository root (default: `.`)
+`repositoryRoot` defaults to `.`. Each subcommand accepts only the flags its stage uses; passing another stage's flag is an error.
 
 **Flags:**
 
-| Flag | Description | Default |
-| ------ | ------------- | --------- |
-| `--prerelease-mode` | Generate pre-release versions instead of final versions | `false` |
-| `--prerelease-id <value>` | Pre-release identifier (e.g., alpha, beta, rc) | `alpha` |
-| `--bump-unchanged` | In prerelease mode, bump modules even when no changes are detected | `false` |
-| `--add-build-metadata` | Add build metadata with short SHA to all versions | `false` |
-| `--timestamp-versions` | Use timestamp-based prerelease identifiers (requires prerelease-mode) | `false` |
-| `--append-snapshot` | Add -SNAPSHOT suffix to all versions if supported by adapter | `false` |
-| `--create-tags` | Create git tags for new versions | `true` |
-| `--generate-changelog` | Generate or update changelog files for changed modules | `true` |
-| `--generate-release-notes` | Generate release notes summarizing all changes | `true` |
-| `--push-changes` | Commit and push version changes and changelogs to remote | `true` |
-| `--dry-run` | Run without writing or pushing changes | `false` |
-| `--sequential-tag-push` | Push tags sequentially instead of all at once | `false` |
-| `--commit-release-notes` | Include release notes in the commit when pushing changes | `false` |
-| `--adapter <value>` | Language adapter (e.g., gradle). Auto-detected if not provided | - |
-| `--changelog-filename <value>` | Filename for generated changelog | `CHANGELOG.md` |
-| `--release-notes-filename <value>` | Filename for generated release notes | `RELEASE.md` |
-| `--from-ref <value>` | Git ref to compare from (e.g., previous tag or commit SHA) | - |
-| `--provider <value>` | Version control provider (e.g., github, gitlab) | - |
-| `--strip-module-prefix` | Strip module name from tags when the project has a single module | `false` |
-| `--tag-version-prefix <value>` | Prefix to add on tag versions (e.g., `v`) | - |
+| Flag | Description | Default | Used by |
+| ------ | ------------- | --------- | ------- |
+| `--dry-run` | Run without writing or pushing changes | `false` | all |
+| `--state-file <value>` | Release state file shared by prepare and finalize | `.git/versu/release-state.json` | prepare, finalize |
+| `--adapter <value>` | Language adapter (e.g., gradle). Auto-detected if not provided | - | full, prepare |
+| `--from-ref <value>` | Git ref to compare from (e.g., previous tag or commit SHA) | - | full, prepare |
+| `--provider <value>` | Version control provider (e.g., github, gitlab) | - | full, prepare |
+| `--prerelease-mode` | Generate pre-release versions instead of final versions | `false` | full, prepare |
+| `--prerelease-id <value>` | Pre-release identifier (e.g., alpha, beta, rc) | `alpha` | full, prepare |
+| `--bump-unchanged` | In prerelease mode, bump modules even when no changes are detected | `false` | full, prepare |
+| `--add-build-metadata` | Add build metadata with short SHA to all versions | `false` | full, prepare |
+| `--timestamp-versions` | Use timestamp-based prerelease identifiers (requires prerelease-mode) | `false` | full, prepare |
+| `--append-snapshot` | Add -SNAPSHOT suffix to all versions if supported by adapter | `false` | full, prepare |
+| `--generate-changelog` | Generate or update changelog files for changed modules | `true` | full, prepare |
+| `--changelog-filename <value>` | Filename for generated changelog | `CHANGELOG.md` | full, prepare |
+| `--generate-release-notes` | Generate release notes summarizing all changes | `true` | full, prepare |
+| `--release-notes-filename <value>` | Filename for generated release notes | `RELEASE.md` | full, prepare |
+| `--tag-version-prefix <value>` | Prefix to add on tag versions (e.g., `v`) | - | full, prepare |
+| `--strip-module-prefix` | Strip module name from tags when the project has a single module | `false` | full, prepare |
+| `--push-changes` | Commit and push version changes and changelogs to remote | `true` | full, finalize |
+| `--create-tags` | Create git tags for new versions | `true` | full, finalize |
+| `--sequential-tag-push` | Push tags sequentially instead of all at once | `false` | full, finalize |
+| `--commit-release-notes` | Include release notes in the commit when pushing changes | `false` | full, finalize |
 
 ## Examples
 
@@ -168,6 +172,18 @@ versu run --no-push-changes --no-create-tags
 ```
 
 Then manually review, commit, and push.
+
+### Two-Stage Release
+
+Run your own steps between writing the versions and committing them, so files that depend on the new version land in the release commit:
+
+```bash
+versu run prepare        # write versions, changelogs, release notes; no git
+npm run codegen          # anything that needs the new versions
+versu run finalize       # commit everything, push, tag
+```
+
+Naming and versioning flags (`--tag-version-prefix`, `--prerelease-mode`, ...) go to `prepare`; finalize reuses what prepare saved and doesn't accept them. Finalize stops without committing if HEAD moved or a version on disk no longer matches the plan. See the [Two-Stage Release guide](https://versuhq.github.io/guide/advanced/two-stage-release).
 
 ## Configuration
 

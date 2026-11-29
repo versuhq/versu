@@ -86,6 +86,9 @@
     "topics": {
       "plugin": {
         "description": "Manage Versu plugins"
+      },
+      "run": {
+        "description": "Release: in one go (full), or in two stages (prepare, then finalize)"
       }
     }
   }
