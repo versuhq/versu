@@ -62,8 +62,11 @@ jobs:
 
       # Finalize reports the whole release (including created-tags), so the
       # steps below read its outputs.
+      # Skipped on dry runs: a dry-run prepare saves no state, so there is
+      # nothing to finalize.
       - name: Finalize release
         id: versu
+        if: ${{ !inputs.dry-run }}
         uses: versuhq/versu@v4
         with:
           mode: finalize
