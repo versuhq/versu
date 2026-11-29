@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseSemVer, formatSemVer, bumpSemVer, compareSemVer, maxBumpType, addBuildMetadata } from '../src/semver/index.js';
+import { parseSemVer, formatSemVer, bumpSemVer, compareSemVer, maxBumpType, addBuildMetadata, isSameVersion } from '../src/semver/index.js';
 
 describe('SemVer Utilities', () => {
   describe('parseSemVer', () => {
@@ -142,20 +142,24 @@ describe('SemVer Utilities', () => {
       expect(result.raw).toBe('1.0.0+build.1.sha.abc123');
     });
   });
+});
 
-  describe('addBuildMetadata string output', () => {
-    it('should return version string with build metadata via .raw', () => {
-      const version = parseSemVer('1.2.3');
-      const result = addBuildMetadata(version, 'abc123').raw;
-      
-      expect(result).toBe('1.2.3+abc123');
-    });
+describe('isSameVersion', () => {
+  it.each([
+    ['1.3.0', '1.3.0', true],
+    ['v1.3.0', '1.3.0', true],
+    ['1.3.0-SNAPSHOT', '1.3.0-SNAPSHOT', true],
+    ['1.3.0-alpha.1', '1.3.0-alpha.1', true],
+    ['1.3.0+abc123', '1.3.0+abc123', true],
+    ['1.3.1', '1.3.0', false],
+    ['1.3.0', '1.3.0-SNAPSHOT', false],
+    ['1.3.0+abc123', '1.3.0+def456', false],
+    ['1.3.0+abc123', '1.3.0', false],
+  ])('%s on disk vs %s planned -> %s', (actual, expected, same) => {
+    expect(isSameVersion(parseSemVer(actual), expected)).toBe(same);
+  });
 
-    it('should handle prerelease versions via .raw', () => {
-      const version = parseSemVer('2.1.0-beta.2');
-      const result = addBuildMetadata(version, 'build456').raw;
-      
-      expect(result).toBe('2.1.0-beta.2+build456');
-    });
+  it('treats an unparseable planned version as a mismatch', () => {
+    expect(isSameVersion(parseSemVer('1.3.0'), 'not-a-version')).toBe(false);
   });
 });

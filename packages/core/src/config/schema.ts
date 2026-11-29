@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { ConfigurationValidator } from "../services/configuration-validator.js";
+import type { VersuConfigWithDefaults } from "./types.js";
 
 const commitNoteSchema = z.object({
   title: z.string(),
@@ -170,7 +172,7 @@ export const configSchema = z.object({
     .optional(),
 });
 
-export const configSchemaWithDefaults = z.object({
+const configSchemaWithDefaults = z.object({
   plugins: z.array(z.string()),
   versioning: z.object({
     unknownCommitType: commitTypeConfigSchema,
@@ -200,3 +202,7 @@ export const configSchemaWithDefaults = z.object({
     })
     .optional(),
 });
+
+/** Validates a loaded Versu configuration (with defaults merged in). */
+export const configValidator =
+  new ConfigurationValidator<VersuConfigWithDefaults>(configSchemaWithDefaults);

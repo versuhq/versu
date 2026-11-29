@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { ConfigurationValidator } from "../services/configuration-validator.js";
+import type { PluginContract } from "./types.js";
 
 /**
  * Always use .loose() to allow for additional properties in plugin contracts,
@@ -138,7 +140,7 @@ const adapterPluginContractSchema = z
   })
   .loose();
 
-export const pluginContractSchema = z
+const pluginContractSchema = z
   .object({
     id: z.string(),
     name: z.string(),
@@ -148,3 +150,7 @@ export const pluginContractSchema = z
     adapters: z.array(adapterPluginContractSchema),
   })
   .loose();
+
+/** Validates a plugin's default export against the plugin contract. */
+export const pluginContractValidator =
+  new ConfigurationValidator<PluginContract>(pluginContractSchema);

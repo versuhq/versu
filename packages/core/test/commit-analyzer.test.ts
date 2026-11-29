@@ -72,7 +72,7 @@ describe('CommitAnalyzer - Child Module Exclusion', () => {
 
       // Mock getCommitsSinceLastTag to return different commits based on excludePaths
       vi.mocked(gitIndex.getCommitsSinceLastTag).mockImplementation(
-        async (projectInfo, tagVersionPrefix, stripModulePrefix, options, excludePaths = []) => {
+        async (projectInfo, _tagVersionPrefix, _stripModulePrefix, _options, excludePaths = []) => {
           if (projectInfo.path === './core') {
             // Core should have called with exclusions for api and impl
             expect(excludePaths).toContain('./core/api');
@@ -141,7 +141,7 @@ describe('CommitAnalyzer - Child Module Exclusion', () => {
       moduleRegistry = new MapModuleRegistry(hierarchyResult);
 
       vi.mocked(gitIndex.getCommitsSinceLastTag).mockImplementation(
-        async (projectInfo, tagVersionPrefix, stripModulePrefix, options, excludePaths = []) => {
+        async (projectInfo, _tagVersionPrefix, _stripModulePrefix, _options, excludePaths = []) => {
           if (projectInfo.path === './services') {
             // Services should exclude both api and api/v1
             expect(excludePaths).toContain('./services/api');
@@ -212,7 +212,7 @@ describe('CommitAnalyzer - Child Module Exclusion', () => {
       ];
 
       vi.mocked(gitIndex.getCommitsSinceLastTag).mockImplementation(
-        async (projectInfo, tagVersionPrefix, stripModulePrefix, options, excludePaths = []) => {
+        async (projectInfo, _tagVersionPrefix, _stripModulePrefix, _options, excludePaths = []) => {
           if (projectInfo.path === '.') {
             // Root should exclude all submodules
             expect(excludePaths).toContain('./core');
@@ -269,7 +269,7 @@ describe('CommitAnalyzer - Child Module Exclusion', () => {
       ];
 
       vi.mocked(gitIndex.getCommitsSinceLastTag).mockImplementation(
-        async (projectInfo, tagVersionPrefix, stripModulePrefix, options, excludePaths = []) => {
+        async (projectInfo, _tagVersionPrefix, _stripModulePrefix, _options, excludePaths = []) => {
           // Neither module has child modules, so excludePaths should be empty
           expect(excludePaths).toEqual([]);
           

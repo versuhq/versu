@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseSemVer, addBuildMetadata, generateTimestampPrereleaseId } from '../src/semver/index.js';
+import { applySnapshotSuffix, isSnapshotVersion } from '../src/utils/versioning.js';
 
 describe('Build Metadata Support', () => {
   describe('addBuildMetadata with string output', () => {
@@ -97,48 +98,45 @@ describe('Timestamp-based Prerelease IDs', () => {
   });
 });
 
-describe('Gradle Snapshot Support', () => {
-  // Note: These tests focus on the applyGradleSnapshot utility function.
-  // Integration tests for the full Gradle snapshot feature would require
-  // a more complex setup with actual Gradle projects and module detection.
-  
-  describe('applyGradleSnapshot logic', () => {
-    // We'll test the logic by creating a simple function that mimics the behavior
-    function applyGradleSnapshot(version: string): string {
-      if (version.endsWith('-SNAPSHOT')) {
-        return version;
-      }
-      return `${version}-SNAPSHOT`;
-    }
-
+describe('Snapshot Support', () => {
+  describe('applySnapshotSuffix', () => {
     it('should add SNAPSHOT suffix to regular version', () => {
-      const result = applyGradleSnapshot('1.2.3');
+      const result = applySnapshotSuffix('1.2.3');
       expect(result).toBe('1.2.3-SNAPSHOT');
     });
 
     it('should not add SNAPSHOT if already present', () => {
-      const result = applyGradleSnapshot('1.2.3-SNAPSHOT');
+      const result = applySnapshotSuffix('1.2.3-SNAPSHOT');
       expect(result).toBe('1.2.3-SNAPSHOT');
     });
 
     it('should work with prerelease versions', () => {
-      const result = applyGradleSnapshot('1.2.3-alpha.0');
+      const result = applySnapshotSuffix('1.2.3-alpha.0');
       expect(result).toBe('1.2.3-alpha.0-SNAPSHOT');
     });
 
     it('should work with build metadata versions', () => {
-      const result = applyGradleSnapshot('1.2.3+abc1234');
+      const result = applySnapshotSuffix('1.2.3+abc1234');
       expect(result).toBe('1.2.3+abc1234-SNAPSHOT');
     });
 
     it('should work with complex versions', () => {
-      const result = applyGradleSnapshot('1.2.3-alpha.20251008.1530+abc1234');
+      const result = applySnapshotSuffix('1.2.3-alpha.20251008.1530+abc1234');
       expect(result).toBe('1.2.3-alpha.20251008.1530+abc1234-SNAPSHOT');
     });
 
     it('should handle zero version', () => {
-      const result = applyGradleSnapshot('0.0.1');
+      const result = applySnapshotSuffix('0.0.1');
       expect(result).toBe('0.0.1-SNAPSHOT');
+    });
+  });
+
+  describe('isSnapshotVersion', () => {
+    it('detects the -SNAPSHOT suffix', () => {
+      expect(isSnapshotVersion('1.2.3-SNAPSHOT')).toBe(true);
+      expect(isSnapshotVersion(applySnapshotSuffix('1.2.3'))).toBe(true);
+      expect(isSnapshotVersion('1.2.3')).toBe(false);
+      expect(isSnapshotVersion('1.2.3-alpha.0')).toBe(false);
     });
   });
 });

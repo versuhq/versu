@@ -713,6 +713,60 @@ export async function getCurrentCommitShortSha(
   }
 }
 
+/** Length of an abbreviated commit SHA, as git shows it by default. */
+export const SHORT_SHA_LENGTH = 7;
+
+/**
+ * Abbreviates a full commit SHA for display (e.g. in messages and changelog
+ * links), the way git shows it by default.
+ * @param sha - A full commit SHA
+ * @returns Its first {@link SHORT_SHA_LENGTH} characters
+ */
+export function getShortSha(sha: string): string {
+  return sha.slice(0, SHORT_SHA_LENGTH);
+}
+
+/**
+ * Retrieves the full SHA-1 of the current HEAD commit.
+ * @param options - Git operation options
+ * @returns Promise resolving to the full commit SHA
+ * @throws {Error} If git command fails (not a repository, no commits, ...)
+ */
+export async function getCurrentCommitSha(
+  options: GitOptions = {},
+): Promise<string> {
+  const cwd = options.cwd || process.cwd();
+
+  try {
+    const { stdout } = await execa("git", ["rev-parse", "HEAD"], { cwd });
+    return stdout.trim();
+  } catch (error) {
+    throw new Error(`Failed to get current commit SHA: ${error}`);
+  }
+}
+
+/**
+ * Retrieves the absolute path of the repository's git directory
+ * (usually `<repo>/.git`, or `<repo>/.git/worktrees/<name>` in a worktree).
+ * @param options - Git operation options
+ * @returns Promise resolving to the absolute git directory path
+ * @throws {Error} If git command fails (e.g. not a git repository)
+ */
+export async function getGitDirectory(
+  options: GitOptions = {},
+): Promise<string> {
+  const cwd = options.cwd || process.cwd();
+
+  try {
+    const { stdout } = await execa("git", ["rev-parse", "--absolute-git-dir"], {
+      cwd,
+    });
+    return stdout.trim();
+  } catch (error) {
+    throw new Error(`Failed to get git directory: ${error}`);
+  }
+}
+
 /**
  * Stages all changed files in the working directory for the next commit.
  *

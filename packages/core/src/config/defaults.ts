@@ -1,4 +1,5 @@
 import { Commit } from "conventional-commits-parser";
+import { getShortSha } from "../git/index.js";
 import { VersuConfigWithDefaults } from "./types.js";
 import { CommitGroup, Context } from "conventional-changelog-writer";
 import { mainRootTemplate } from "./templates/main-root.js";
@@ -78,7 +79,7 @@ function transform(commit: Commit, context: Context<Commit>) {
 
   // 5. Add a shortHash property for easier linking in templates
   if (typeof commit.hash === "string") {
-    commitPatch.shortHash = commit.hash.substring(0, 7);
+    commitPatch.shortHash = getShortSha(commit.hash);
   }
 
   return commitPatch;

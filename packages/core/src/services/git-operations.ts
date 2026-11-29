@@ -8,20 +8,32 @@ import {
   createTag,
   pushTags,
   pushTag,
-  getModuleTagName,
 } from "../git/index.js";
 
+/** Settings every git operation needs. */
 export type GitOperationsOptions = {
-  createTags: boolean;
-  pushChanges: boolean;
   repoRoot: string;
+  /** Log what would happen instead of changing anything. */
   dryRun: boolean;
-  isTemporaryVersion: boolean;
-  sequentialTagPush: boolean;
+};
+
+/** Options for {@link GitOperations.commitAndPushChanges}. */
+export type CommitOptions = {
+  /** Commit and push at all. */
+  pushChanges: boolean;
+  /** Keep the release notes file in the commit. */
   commitReleaseNotes: boolean;
   releaseNotesFilename: string;
-  tagVersionPrefix: string;
-  stripModulePrefix: boolean;
+  /** Extra paths (relative to repoRoot) to leave out of the release commit. */
+  excludePaths: string[];
+};
+
+/** Options for {@link GitOperations.createAndPushTags}. */
+export type TagOptions = {
+  createTags: boolean;
+  /** Whether the release commit is pushed; tags are only created when it is. */
+  pushChanges: boolean;
+  sequentialTagPush: boolean;
 };
 
 export type CreatedTagResult = {
@@ -34,8 +46,9 @@ export class GitOperations {
 
   async commitAndPushChanges(
     moduleChangeResults: ModuleChangeResult[],
+    options: CommitOptions,
   ): Promise<void> {
-    if (!this.options.pushChanges) {
+    if (!options.pushChanges) {
       logger.info("Push disabled, skipping commit and push");
       return;
     }
@@ -50,19 +63,21 @@ export class GitOperations {
 
     logger.info("Committing and pushing changes");
 
+    let committed = false;
+
     try {
       // Add all changed files to staging area
-      const ignorePaths: string[] = [];
+      const ignorePaths: string[] = [...options.excludePaths];
 
-      if (!this.options.commitReleaseNotes) {
+      if (!options.commitReleaseNotes) {
         logger.info("Skipping commit of release notes", {
-          filename: this.options.releaseNotesFilename,
+          filename: options.releaseNotesFilename,
         });
 
         // Add both root and recursive variants so git pathspec exclusions
         // cover RELEASE.md in repository root and any subdirectories.
-        ignorePaths.push(this.options.releaseNotesFilename);
-        ignorePaths.push(`**/${this.options.releaseNotesFilename}`);
+        ignorePaths.push(options.releaseNotesFilename);
+        ignorePaths.push(`**/${options.releaseNotesFilename}`);
       }
 
       await addChangedFiles({ cwd: this.options.repoRoot }, ignorePaths);
@@ -78,6 +93,9 @@ export class GitOperations {
 
         // Commit changes
         await commitChanges(commitMessage, { cwd: this.options.repoRoot });
+
+        committed = true;
+
         logger.info("Changes committed", { message: commitMessage });
 
         // Push commits to remote
@@ -87,80 +105,80 @@ export class GitOperations {
         logger.info("Nothing staged for commit");
       }
     } catch (error) {
-      logger.warning("Failed to commit and push changes", { error });
-      // Continue execution - don't fail the entire process if git operations fail
+      // Throw rather than warn, so the caller stops before tagging: tags
+      // after a failed commit or push would land on the wrong commit, or on
+      // a commit the remote doesn't have.
+      const reason = error instanceof Error ? error.message : String(error);
+      const message = committed
+        ? "The release commit was created locally but could not be pushed. " +
+          "Fix the problem and push it, or undo it with `git reset --soft HEAD~1`."
+        : "The release commit could not be created.";
+      throw new Error(`${message} Cause: ${reason}`, { cause: error });
     }
   }
 
   async createAndPushTags(
     moduleChangeResults: ModuleChangeResult[],
+    options: TagOptions,
   ): Promise<CreatedTagResult[]> {
     const createdTags: CreatedTagResult[] = [];
 
-    if (!this.options.createTags) {
+    if (!options.createTags) {
       logger.info("Tag creation disabled, skipping tag creation and push");
       return createdTags;
     }
 
-    if (this.options.isTemporaryVersion) {
-      logger.info("Temporary version detected, skipping tag creation and push");
+    // Only release versions are tagged: prepare gives a change a tag name
+    // only when its new version has no pre-release part (no `-beta.0`, no
+    // `-SNAPSHOT`), so this follows the versions actually produced.
+    const releases = moduleChangeResults.flatMap((change) =>
+      change.declaredVersion && change.tagName
+        ? [{ change, tag: change.tagName }]
+        : [],
+    );
+
+    if (releases.length === 0) {
+      logger.info("No release versions to tag");
       return createdTags;
     }
 
     const disabledBy = [
       this.options.dryRun && "dry-run",
-      !this.options.pushChanges && "push-changes",
+      !options.pushChanges && "push-changes",
     ]
       .filter(Boolean)
       .join(", ");
-
-    logger.info("Filtering modules with declared versions");
-
-    const modulesWithDeclaredVersions = moduleChangeResults.filter(
-      (change) => change.declaredVersion,
-    );
 
     if (disabledBy) {
       logger.info("Tag push disabled, skipping tag creation and push", {
         disabledBy,
       });
 
-      for (const change of modulesWithDeclaredVersions) {
-        const tagName = getModuleTagName(
-          change.name,
-          change.to,
-          this.options.tagVersionPrefix,
-          this.options.stripModulePrefix,
-        );
-        createdTags.push({ moduleId: change.id, tag: tagName });
-        logger.info("Would create tag (dry run)", { tag: tagName });
+      // Only log the tags: reporting them as created would point callers
+      // (e.g. a workflow creating GitHub releases) at tags that don't exist.
+      for (const { tag } of releases) {
+        logger.info("Would create tag", { tag, disabledBy });
       }
 
       return createdTags;
     }
 
-    for (const change of modulesWithDeclaredVersions) {
-      const tagName = getModuleTagName(
-        change.name,
-        change.to,
-        this.options.tagVersionPrefix,
-        this.options.stripModulePrefix,
-      );
+    for (const { change, tag } of releases) {
       const message = `Release ${change.name} v${change.to}`;
 
-      await createTag(tagName, message, { cwd: this.options.repoRoot });
-      createdTags.push({ moduleId: change.id, tag: tagName });
-      logger.debug("Tag created", { tag: tagName });
+      await createTag(tag, message, { cwd: this.options.repoRoot });
+      createdTags.push({ moduleId: change.id, tag });
+      logger.debug("Tag created", { tag });
     }
     logger.info("Created tags", { count: createdTags.length });
 
     // Push tags
     logger.info("Pushing tags to remote", {
       tagCount: createdTags.length,
-      sequential: this.options.sequentialTagPush,
+      sequential: options.sequentialTagPush,
     });
 
-    if (this.options.sequentialTagPush) {
+    if (options.sequentialTagPush) {
       for (const { tag } of createdTags) {
         await pushTag(tag, { cwd: this.options.repoRoot });
         logger.info("Tag pushed to remote", { tag });
@@ -177,10 +195,13 @@ export class GitOperations {
   private createCommitMessage(
     moduleChangeResults: ModuleChangeResult[],
   ): string {
-    const moduleNames = moduleChangeResults.map((change) => change.name);
+    const singleChange =
+      moduleChangeResults.length === 1 ? moduleChangeResults[0] : undefined;
 
-    return moduleNames.length === 1
-      ? `chore(release): ${moduleNames[0]} ${moduleChangeResults[0]!.to}`
-      : `chore(release): update ${moduleNames.length} modules`;
+    if (singleChange) {
+      return `chore(release): ${singleChange.name} ${singleChange.to}`;
+    }
+
+    return `chore(release): update ${moduleChangeResults.length} modules`;
   }
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { z } from "zod";
 import { ConfigurationValidator } from "../src/services/configuration-validator.js";
 import { VersuConfig } from "../src/config/types.js";
 import { configSchema } from "../src/config/schema.js";
@@ -97,5 +98,18 @@ describe("ConfigurationValidator", () => {
     expect(() => validator.validate(config)).toThrow(
       /Configuration validation failed/,
     );
+  });
+
+  it("returns the original object, not Zod-wrapped functions", () => {
+    const validator = new ConfigurationValidator(
+      z.object({ transform: z.function({ input: [z.string()], output: z.string() }) }),
+    );
+    const transform = (value: string) => value;
+    const config = { transform };
+
+    const validated = validator.validate(config);
+
+    expect(validated).toBe(config);
+    expect(validated.transform).toBe(transform);
   });
 });

@@ -9,8 +9,19 @@ export type * from './plugins/types.js';
 export { pluginManager } from './plugins/plugin-manager.js';
 
 // Services
-export { VersuRunner } from './services/versu-runner.js';
-export type { RunnerOptions, RunnerResult } from './services/versu-runner.js';
+export { Versu, RELEASE_MODES, runReleaseStage } from './services/versu.js';
+export type { ReleaseMode, ReleaseStageOptions } from './services/versu.js';
+export type { PreparedRelease } from './services/prepared-release.js';
+export type { PreparedContent, ReleaseResult } from './services/release-result.js';
+export { DEFAULT_PREPARE_OPTIONS, DEFAULT_FINALIZE_OPTIONS } from './services/release-options.js';
+export type {
+  VersuOptions,
+  PrepareOptions,
+  ResumeOptions,
+  FinalizeOptions,
+  ReleaseOptions,
+} from './services/release-options.js';
+export type { ReleaseState, ReleaseSettings } from './services/release-state.js';
 export type { ModuleRegistry } from './services/module-registry.js';
 export type { ModuleChangeResult } from './services/version-applier.js';
 export type { AdapterIdentifier, AdapterMetadata } from './services/adapter-identifier.js';

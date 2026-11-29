@@ -1,4 +1,5 @@
 import zod from "zod";
+import { parseWithSchema } from "../utils/schema.js";
 
 /**
  * Validates Versu configuration against Zod schema for type safety and correctness.
@@ -9,25 +10,20 @@ export class ConfigurationValidator<T> {
   constructor(private readonly configSchema: zod.ZodType<T>) {}
 
   /**
-   * Validates configuration against the schema and returns the validated result.
+   * Validates configuration against the schema.
    * @param config - Configuration object to validate
-   * @returns Validated and typed configuration object
-   * @throws {Error} If validation fails, with detailed error information
+   * @returns The same object, now typed
+   * @throws {Error} If validation fails, listing each problem and its path
    */
   validate(config: unknown): T {
-    const result = this.configSchema.safeParse(config);
-    if (!result.success) {
-      const errors = result.error.issues
-        .map((e) => `${e.path.join(".")}: ${e.message}`)
-        .join(", ");
-      throw new Error(`Configuration validation failed: ${errors}`);
-    }
+    parseWithSchema(
+      this.configSchema,
+      config,
+      "Configuration validation failed:",
+    );
+    // Return the input, not the parsed result: for `z.function` fields
+    // (changelog callbacks, plugin methods) Zod returns argument-checking
+    // wrappers, and callers need the original functions.
     return config as T;
-  }
-}
-
-export class ConfigurationValidatorFactory {
-  static create<T>(configSchema: zod.ZodType<T>): ConfigurationValidator<T> {
-    return new ConfigurationValidator<T>(configSchema);
   }
 }

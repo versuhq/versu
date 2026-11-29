@@ -19,59 +19,81 @@ npm install @versu/core
 ## Quick Start
 
 ```typescript
-import { VersuRunner, type RunnerOptions } from "@versu/core";
+import { Versu } from "@versu/core";
 
-const options: RunnerOptions = {
-  repoRoot: "/path/to/repository",
-  // ...other options as needed
-};
+const versu = new Versu({ repoRoot: "/path/to/repository" });
 
-const runner = new VersuRunner(options);
-
-const result = await runner.run();
+// Every option is optional
+const result = await versu.release({ tagVersionPrefix: "v" });
 
 console.log(`Bumped: ${result.bumped}`);
 console.log(`Changed modules:`, result.changedModules);
 console.log(`Created tags:`, result.createdTags);
 ```
 
-## VersuRunner API
+To run your own steps between writing the versions and committing them (code generation, lockfiles, builds), split the release in two:
+
+```typescript
+const prepared = await versu.prepare({ tagVersionPrefix: "v" }); // writes files, no git
+await regenerateSources(prepared.changedModules);
+await prepared.finalize({ pushChanges: true }); // verify, commit, push, tag
+
+// Or finalize in another process, from the saved state file:
+await (await new Versu({ repoRoot: "/path/to/repository" }).resume()).finalize();
+```
+
+## Versu API
+
+| Method | Options | Returns |
+| ------ | ------- | ------- |
+| `release(options?)` | `ReleaseOptions` = `PrepareOptions` (minus `stateFile`) + `FinalizeOptions` | `ReleaseResult` |
+| `prepare(options?)` | `PrepareOptions` | `PreparedRelease` |
+| `resume(options?)` | `ResumeOptions` | `PreparedRelease` |
+| `PreparedRelease.finalize(options?)` | `FinalizeOptions` | `ReleaseResult` |
 
 ### Options
 
-```typescript
-type RunnerOptions = {
-  // Required
-  repoRoot: string; // Absolute path to repository root
-  prereleaseMode: boolean; // Generate pre-release versions
-  prereleaseId: string; // Pre-release identifier, e.g. 'alpha', 'beta', 'rc'
-  bumpUnchanged: boolean; // Bump modules with no changes (prerelease mode only)
-  addBuildMetadata: boolean; // Append short SHA as build metadata (+sha)
-  timestampVersions: boolean; // Use timestamp-based pre-release identifiers
-  appendSnapshot: boolean; // Append -SNAPSHOT suffix (Gradle only)
-  createTags: boolean; // Create git tags for bumped modules
-  generateChangelog: boolean; // Generate CHANGELOG.md files
-  generateReleaseNotes: boolean; // Generate release notes files (e.g. RELEASE.md)
-  pushChanges: boolean; // Commit and push version changes to remote
-  dryRun: boolean; // Preview changes without writing anything
-  sequentialTagPush: boolean; // Push tags one by one instead of all at once
-  commitReleaseNotes: boolean; // Include release notes in the version commit
-  stripModulePrefix: boolean; // Strip module name from tags (single-module projects)
-  tagVersionPrefix: string; // Prefix for tag versions (e.g., 'v'; use '' for none)
+Every option is optional. Defaults are exported as `DEFAULT_PREPARE_OPTIONS` and `DEFAULT_FINALIZE_OPTIONS`.
 
-  // Optional
-  adapter?: string; // Language adapter ID (auto-detected if omitted)
-  changelogFilename?: string; // Changelog filename (default: 'CHANGELOG.md')
-  releaseNotesFilename?: string; // Release notes filename (default: 'RELEASE.md')
+```typescript
+type PrepareOptions = {
+  dryRun?: boolean; // Compute without writing anything (default: false)
+  stateFile?: string; // Release state location (default: <git dir>/versu/release-state.json)
+  adapter?: string; // Language adapter ID (auto-detected)
   fromRef?: string; // Git ref to use as the lower boundary for commit analysis
-  provider?: string; // Version control provider name (auto-detected if omitted)
+  provider?: string; // Version control provider name (auto-detected)
+  prereleaseMode?: boolean; // Generate pre-release versions (default: false)
+  prereleaseId?: string; // Pre-release identifier (default: 'alpha')
+  bumpUnchanged?: boolean; // Bump modules with no changes, prerelease mode only (default: false)
+  addBuildMetadata?: boolean; // Append short SHA as build metadata (default: false)
+  timestampVersions?: boolean; // Use timestamp-based pre-release identifiers (default: false)
+  appendSnapshot?: boolean; // Append -SNAPSHOT suffix, if supported (default: false)
+  generateChangelog?: boolean; // Generate changelog files (default: true)
+  changelogFilename?: string; // Changelog filename (default: 'CHANGELOG.md')
+  generateReleaseNotes?: boolean; // Generate release notes files (default: true)
+  releaseNotesFilename?: string; // Release notes filename (default: 'RELEASE.md')
+  tagVersionPrefix?: string; // Prefix for tag versions, e.g. 'v' (default: '')
+  stripModulePrefix?: boolean; // Strip module name from tags, single-module projects (default: false)
+};
+
+type ResumeOptions = {
+  stateFile?: string; // Where prepare saved the state
+  dryRun?: boolean; // Without saved state, warn and return an empty release (default: false)
+};
+
+type FinalizeOptions = {
+  dryRun?: boolean; // Log instead of committing/tagging (default: the prepared release's)
+  pushChanges?: boolean; // Commit and push the release (default: true)
+  createTags?: boolean; // Create and push tags (default: true)
+  sequentialTagPush?: boolean; // Push tags one by one (default: false)
+  commitReleaseNotes?: boolean; // Include release notes in the commit (default: false)
 };
 ```
 
 ### Result
 
 ```typescript
-type RunnerResult = {
+type ReleaseResult = {
   bumped: boolean; // Whether any version was updated
   discoveredModules: Array<Module>; // All modules found in the repository
   changedModules: Array<ModuleChangeResult>; // Modules whose version changed ({ id, from, to })
@@ -149,7 +171,7 @@ You can provide configuration in any of the supported config files (e.g., `.vers
 
 Release notes follows the same pattern under `release` key.
 
-Versu uses [conventional-changelog-writer](https://github.com/conventional-changelog/conventional-changelog/tree/master/packages/conventional-changelog-writer) for changelog and release notes generation. You can pass any options supported by conventional-changelog-writer through the `options` field. For advanced customization with functions (like `transform`, `commitsGroupsSort`), use JavaScript configuration files (`.versurc.js` or `versu.config.js`).
+Versu uses [conventional-changelog-writer](https://github.com/conventional-changelog/conventional-changelog/tree/master/packages/conventional-changelog-writer) for changelog and release notes generation. You can pass any options supported by conventional-changelog-writer through the `options` field. For advanced customization with functions (like `transform`, `commitGroupsSort`), use JavaScript configuration files (`.versurc.js` or `versu.config.js`).
 
 ## Adapters
 

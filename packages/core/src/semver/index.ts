@@ -124,6 +124,32 @@ export function isValidVersionString(versionString: string): boolean {
 }
 
 /**
+ * Checks whether a version (e.g. one read back from the build files) matches
+ * an expected version string. Compares parsed semver (so `v1.0.0` equals
+ * `1.0.0`) and build metadata, which semver precedence ignores; falls back to
+ * an exact string comparison for versions that are not valid semver.
+ * @param actual - The version to check
+ * @param expected - The expected version string
+ * @returns `true` if both denote the same version, including build metadata
+ */
+export function isSameVersion(actual: Version, expected: string): boolean {
+  const actualRaw = formatSemVer(actual);
+  if (actualRaw === expected) {
+    return true;
+  }
+
+  try {
+    const expectedVersion = parseSemVer(expected);
+    return (
+      actual.version === expectedVersion.version &&
+      actual.build.join(".") === expectedVersion.build.join(".")
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Creates an initial semantic version (0.0.0) for new modules or projects.
  * @returns A Version object representing version 0.0.0
  */

@@ -1,10 +1,7 @@
 import * as path from "path";
 import { exists } from "../utils/file.js";
 import { logger } from "../utils/logger.js";
-import {
-  ConfigurationValidatorFactory,
-  type ConfigurationValidator,
-} from "../services/configuration-validator.js";
+import type { ConfigurationValidator } from "../services/configuration-validator.js";
 import { findPackagesInNodeModules, getCandidateRoots } from "../utils/node.js";
 import { getPluginPath } from "../utils/plugins.js";
 import {
@@ -12,11 +9,10 @@ import {
   type PluginContract,
   type PluginLoader,
 } from "./types.js";
-import { pluginContractSchema } from "./schema.js";
 import { PLUGIN_PATTERNS } from "./constants.js";
 import { insertSorted } from "../utils/sorting.js";
 
-class DefaultPluginLoader implements PluginLoader {
+export class DefaultPluginLoader implements PluginLoader {
   private readonly pluginsMap: Map<string, OrderedPluginContract> = new Map();
   private readonly orderedPlugins: OrderedPluginContract[];
 
@@ -42,7 +38,7 @@ class DefaultPluginLoader implements PluginLoader {
       const plugins = await findPackagesInNodeModules(root, PLUGIN_PATTERNS);
       for (const plugin of plugins) {
         if (loadedPluginIds.has(plugin.name)) {
-          logger.warning("Plugin already loaded, skipping duplicate", {
+          logger.debug("Plugin already loaded, skipping duplicate", {
             pluginName: plugin.name,
             from: loadedPluginPaths.get(plugin.name),
           });
@@ -91,6 +87,13 @@ class DefaultPluginLoader implements PluginLoader {
     for (const plugin of plugins) {
       logger.debug("Loading plugin directly", { id: plugin.id });
 
+      if (this.pluginsMap.has(plugin.id)) {
+        logger.debug("Plugin already loaded, skipping duplicate", {
+          pluginId: plugin.id,
+        });
+        continue;
+      }
+
       this.pluginsMap.set(plugin.id, plugin);
 
       insertSorted(this.orderedPlugins, plugin, pluginOrderFn);
@@ -125,7 +128,7 @@ class DefaultPluginLoader implements PluginLoader {
       const isAlreadyLoaded = this.pluginsMap.has(plugin.id);
 
       if (isAlreadyLoaded) {
-        logger.warning("Plugin already loaded, skipping duplicate", {
+        logger.debug("Plugin already loaded, skipping duplicate", {
           pluginId: plugin.id,
           path: absolutePath,
         });
@@ -163,7 +166,3 @@ const pluginOrderFn = (a: OrderedPluginContract, b: OrderedPluginContract) =>
 
 export const HIGHEST_PRECEDENCE = Number.MIN_VALUE;
 export const LOWEST_PRECEDENCE = Number.MAX_VALUE;
-
-export const pluginLoader = new DefaultPluginLoader(
-  ConfigurationValidatorFactory.create<PluginContract>(pluginContractSchema),
-);
