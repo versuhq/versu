@@ -42,7 +42,7 @@ jobs:
 
       - name: Run Versu
         id: versu
-        uses: versuhq/versu@v3
+        uses: versuhq/versu@v4
         with:
           dry-run: ${{ inputs.dry-run }}
 
