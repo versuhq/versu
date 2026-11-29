@@ -1,7 +1,17 @@
 import * as core from '@actions/core';
-import { VersuRunner, RunnerOptions, initLogger, logger } from '@versu/core';
+import {
+  FinalizeOptions,
+  PrepareOptions,
+  ReleaseMode,
+  ReleaseStageOptions,
+  RELEASE_MODES,
+  runReleaseStage,
+  initLogger,
+  logBanner,
+  logger,
+} from '@versu/core';
 import { ActionsLogger } from './utils/logger.js';
-import { parseBooleanInput } from './utils/actions.js';
+import { parseBooleanInput, parseStringInput, parseStringInputWithDefault } from './utils/actions.js';
 import { VERSION, PACKAGE_NAME } from './utils/version.js';
 import { githubContext } from './github/github-context.js';
 
@@ -11,30 +21,21 @@ import { githubContext } from './github/github-context.js';
 export async function run(): Promise<void> {
   try {
     initLogger(new ActionsLogger());
+    logBanner();
     
-    logger.info("Starting action", { package: PACKAGE_NAME, version: VERSION });
+    logger.info("Starting action", { package: PACKAGE_NAME, version: VERSION });    
     
     // Get repository root (GitHub Actions sets GITHUB_WORKSPACE)
     const repoRoot = process.env.GITHUB_WORKSPACE || process.cwd();
     
-    // Get inputs
-    const dryRun = parseBooleanInput(core.getInput('dry-run'));
-    const adapter = core.getInput('adapter') || undefined;
-    const createTags = parseBooleanInput(core.getInput('create-tags'));
-    const prereleaseMode = parseBooleanInput(core.getInput('prerelease-mode'));
-    const prereleaseId = core.getInput('prerelease-id') || 'alpha';
-    const bumpUnchanged = parseBooleanInput(core.getInput('bump-unchanged'));
-    const addBuildMetadata = parseBooleanInput(core.getInput('add-build-metadata'));
-    const timestampVersions = parseBooleanInput(core.getInput('timestamp-versions'));
-    const appendSnapshot = parseBooleanInput(core.getInput('append-snapshot'));
-    const pushChanges = parseBooleanInput(core.getInput('push-changes'));
-    const generateChangelog = parseBooleanInput(core.getInput('generate-changelog') || 'false');
-    const generateReleaseNotes = parseBooleanInput(core.getInput('generate-release-notes') || 'false');
-    const commitReleaseNotes = parseBooleanInput(core.getInput('commit-release-notes') || 'false');
-    const changelogFilename = core.getInput('changelog-filename') || 'CHANGELOG.md';
-    const releaseNotesFilename = core.getInput('release-notes-filename') || 'RELEASE.md';
-    const stripModulePrefix = parseBooleanInput(core.getInput('strip-module-prefix') || 'false');
-    const tagVersionPrefix = core.getInput('tag-version-prefix') || '';
+    // Empty inputs count as "not set", so core's defaults apply.
+    const mode = (parseStringInput('mode') ?? 'full') as ReleaseMode;
+
+    if (!RELEASE_MODES.includes(mode)) {
+      throw new Error(
+        `Invalid mode "${mode}". Expected one of: ${RELEASE_MODES.join(', ')}`,
+      );
+    }
 
     let fromRef: string | undefined;
     if (githubContext.isPullRequest()) {
@@ -42,36 +43,48 @@ export async function run(): Promise<void> {
       fromRef = baseSha;
     }
 
-    // Create runner options
-    const options: RunnerOptions = {
-      repoRoot,
-      prereleaseMode,
-      prereleaseId,
-      bumpUnchanged,
-      addBuildMetadata,
-      timestampVersions,
-      appendSnapshot,
-      createTags,
-      generateChangelog,
-      generateReleaseNotes,
-      pushChanges,
-      dryRun,
-      // Always enable sequential tag push in GitHub Actions
-      // to avoid issues with large repositories or CI environments
-      sequentialTagPush: true,
-      commitReleaseNotes,
-      stripModulePrefix,
-      tagVersionPrefix,
-      adapter,
-      changelogFilename,
-      releaseNotesFilename,
+    const dryRun = parseBooleanInput('dry-run');
+    const stateFile = parseStringInput('state-file');
+
+    const prepareInputs: Omit<PrepareOptions, 'dryRun' | 'stateFile'> = {
+      adapter: parseStringInput('adapter'),
       fromRef,
       provider: 'github',
+      prereleaseMode: parseBooleanInput('prerelease-mode'),
+      prereleaseId: parseStringInput('prerelease-id'),
+      bumpUnchanged: parseBooleanInput('bump-unchanged'),
+      addBuildMetadata: parseBooleanInput('add-build-metadata'),
+      timestampVersions: parseBooleanInput('timestamp-versions'),
+      appendSnapshot: parseBooleanInput('append-snapshot'),
+      generateChangelog: parseBooleanInput('generate-changelog'),
+      changelogFilename: parseStringInput('changelog-filename'),
+      generateReleaseNotes: parseBooleanInput('generate-release-notes'),
+      releaseNotesFilename: parseStringInput('release-notes-filename'),
+      // Empty means "no prefix", which is also the default
+      tagVersionPrefix: parseStringInputWithDefault('tag-version-prefix', ''),
+      stripModulePrefix: parseBooleanInput('strip-module-prefix'),
     };
-    
-    // Run Versu engine
-    const runner = new VersuRunner(options);
-    const result = await runner.run();
+
+    const finalizeInputs: Omit<FinalizeOptions, 'dryRun'> = {
+      pushChanges: parseBooleanInput('push-changes'),
+      createTags: parseBooleanInput('create-tags'),
+      commitReleaseNotes: parseBooleanInput('commit-release-notes'),
+      // Always push tags one by one in GitHub Actions
+      // to avoid issues with large repositories or CI environments
+      sequentialTagPush: true,
+    };
+
+    // Each mode gets only its own stage's inputs; the rest are ignored.
+    const options: ReleaseStageOptions =
+      mode === 'prepare'
+        ? { mode, repoRoot, dryRun, stateFile, ...prepareInputs }
+        : mode === 'finalize'
+          ? { mode, repoRoot, dryRun, stateFile, ...finalizeInputs }
+          : { mode, repoRoot, dryRun, ...prepareInputs, ...finalizeInputs };
+
+    // Run the requested release stage
+    const { result, stateFile: savedStateFile } =
+      await runReleaseStage(options);
 
     // Set outputs
     core.setOutput('bumped', result.bumped.toString());
@@ -80,6 +93,10 @@ export async function run(): Promise<void> {
     core.setOutput('created-tags', JSON.stringify(result.createdTags));
     core.setOutput('changelog-paths', JSON.stringify(result.changelogPaths));
     core.setOutput('release-notes-paths', JSON.stringify(result.releaseNotesPaths));
+    
+    if (savedStateFile) {
+      core.setOutput('state-file', savedStateFile);
+    }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     core.setFailed(`Action failed: ${errorMessage}`);

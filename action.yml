@@ -3,8 +3,16 @@
 
 name: 'Versu'
 description: 'Intelligent semantic version management engine for monorepo projects with dependency cascade evolution'
-author: 'Your Organization'
+author: 'versuhq'
 inputs:
+  mode:
+    description: "Release stage to run: 'full' (default) does everything in one step; 'prepare' writes versions, changelogs and release notes and saves a release state, without any git operations; 'finalize' commits, pushes and tags the prepared release, including any changes made by steps in between"
+    required: false
+    default: 'full'
+  state-file:
+    description: 'Release state file shared by prepare and finalize (default: <git dir>/versu/release-state.json). Relative paths resolve against the repository root'
+    required: false
+    default: ''
   prerelease-mode:
     description: 'Generate pre-release versions instead of final versions'
     required: false
@@ -74,10 +82,14 @@ inputs:
     required: false
     default: ''
 outputs:
+  state-file:
+    description: 'Path of the saved release state (prepare mode only, empty in dry-run)'
   bumped:
     description: 'Whether any module was bumped'
+  discovered-modules:
+    description: 'JSON array of every module found in the repository ({ id, name, path, type, version, ... })'
   changed-modules:
-    description: 'JSON array of { name, from, to }'
+    description: 'JSON array of { id, name, path, from, to, bumpType, tagName, ... } of modules whose version changed'
   created-tags:
     description: 'JSON array of { moduleId, tag } of created tags'
   changelog-paths:

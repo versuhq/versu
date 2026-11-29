@@ -1,4 +1,5 @@
 import * as github from "@actions/github";
+import { getShortSha } from "@versu/core";
 
 type Context = typeof github.context;
 
@@ -100,7 +101,9 @@ export function extendContext(context: Context): ExtendedContext {
 
   result.getCurrentCommitId = (short: boolean) => {
     let commitId = context.sha;
-    if (short) commitId = commitId.substring(0, 7);
+    if (short) {
+      commitId = getShortSha(commitId);
+    }
     return commitId;
   };
 

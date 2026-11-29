@@ -192,16 +192,20 @@ This applies `-SNAPSHOT` suffix to **all** module versions, generating versions 
 | `release-notes-filename` | Filename for generated release notes | `RELEASE.md` |
 | `strip-module-prefix` | Strip module name from tags when the project has a single module | `false` |
 | `tag-version-prefix` | Prefix to add on tag versions (e.g., `v`) | `` |
+| `mode` | `full`, `prepare` or `finalize` (see [Two-Stage Release](#two-stage-release)) | `full` |
+| `state-file` | Release state file shared by `prepare` and `finalize` | `.git/versu/release-state.json` |
 
 ## Action Outputs
 
 | Output | Description |
 | ------- | ------------- |
 | `bumped` | Whether any module was bumped |
-| `changed-modules` | JSON array of `{ name, from, to }` |
+| `discovered-modules` | JSON array of every module found in the repository (`{ id, name, path, type, version, ... }`) |
+| `changed-modules` | JSON array of `{ id, name, path, from, to, bumpType, tagName, ... }` of modules whose version changed |
 | `created-tags` | JSON array of `{ moduleId, tag }` of created tags |
 | `changelog-paths` | JSON array of `{ moduleId, path }` of generated changelog files |
 | `release-notes-paths` | JSON array of `{ moduleId, path }` of generated release notes files |
+| `state-file` | Path of the saved release state (`prepare` mode only, empty in dry-run) |
 
 ### Using Outputs
 
@@ -230,9 +234,11 @@ The action automatically handles git operations as part of the versioning workfl
 By default (`push-changes: true`), the action will:
 
 1. **Generate** version updates and changelogs
-2. **Commit** all changed files with message: `"chore: update versions and changelogs"`  
+2. **Commit** all changed files with message `chore(release): <module> <version>`, or `chore(release): update <N> modules` when several modules change
 3. **Push** changes to the remote repository
 4. **Create and push** version tags (if `create-tags: true`)
+
+The working tree must be clean when the action starts, because the release commit includes every changed file. If the commit or push fails, the action fails before creating any tags.
 
 ### Disabling Git Operations
 
@@ -253,6 +259,29 @@ This is useful when:
 - **Custom commit workflows** that require specific commit messages or signing
 - **Multi-step pipelines** where versioning is separated from publishing
 - **Testing and validation** before committing changes
+
+### Two-Stage Release
+
+To update files that depend on the new version (generated sources, lockfiles, docs) before the release commit, split the run into `prepare` and `finalize` in the same job:
+
+```yaml
+- name: Prepare release
+  id: versu
+  uses: versuhq/versu@v3
+  with:
+    mode: prepare          # write versions, changelogs, release notes; no git
+
+- name: Regenerate versioned files
+  if: steps.versu.outputs.bumped == 'true'
+  run: npm ci && npm run codegen
+
+- name: Finalize release
+  uses: versuhq/versu@v3
+  with:
+    mode: finalize         # commit everything, push, tag
+```
+
+Naming and versioning inputs (`tag-version-prefix`, `prerelease-mode`, ...) belong on `prepare`; finalize reuses what prepare saved. Git inputs (`push-changes`, `create-tags`, `commit-release-notes`) belong on `finalize`. Finalize stops without committing if HEAD moved or a version on disk no longer matches the plan. See the [Two-Stage Release guide](https://versuhq.github.io/guide/advanced/two-stage-release) for details.
 
 ### Git Configuration Requirements
 

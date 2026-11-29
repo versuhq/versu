@@ -1,3 +1,4 @@
+import * as core from "@actions/core";
 import { join } from "path";
 
 /** Base path where GitHub Actions are stored on the runner. @private */
@@ -48,11 +49,42 @@ export function getGitHubActionPath(relativePath: string): string {
 }
 
 /**
- * Parses a string input as a boolean value for GitHub Actions inputs.
- * Returns true only if input equals 'true' (case-insensitive).
- * @param input - String value to parse
- * @returns True if input is 'true' (case-insensitive), false otherwise
+ * Reads an optional boolean input: `true` only for "true" (case-insensitive).
+ * An empty input means "not set", so the caller's (core's) default applies.
+ * @param name - Input name as declared in action.yml
+ * @returns The parsed value, or `undefined` when the input is empty
  */
-export function parseBooleanInput(input: string): boolean {
-  return input.toLowerCase() === "true";
+export function parseBooleanInput(name: string): boolean | undefined {
+  const value = core.getInput(name);
+  return value === "" ? undefined : value.toLowerCase() === "true";
+}
+
+/**
+ * Reads a boolean input with a default value.
+ * @param name - Input name as declared in action.yml
+ * @param defaultValue - Default value to use if the input is not set
+ * @returns The parsed value, or the default if the input is empty
+ */
+export function parseBooleanInputWithDefault(name: string, defaultValue: boolean): boolean {
+  return parseBooleanInput(name) ?? defaultValue;
+}
+
+/**
+ * Reads an optional string input. An empty input means "not set", so the
+ * caller's (core's) default applies.
+ * @param name - Input name as declared in action.yml
+ * @returns The value, or `undefined` when the input is empty
+ */
+export function parseStringInput(name: string): string | undefined {
+  return core.getInput(name) || undefined;
+}
+
+/**
+ * Reads a string input with a default value.
+ * @param name - Input name as declared in action.yml
+ * @param defaultValue - Default value to use if the input is not set
+ * @returns The value, or the default if the input is empty
+ */
+export function parseStringInputWithDefault(name: string, defaultValue: string): string {
+  return parseStringInput(name) ?? defaultValue;
 }
