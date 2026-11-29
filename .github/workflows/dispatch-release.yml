@@ -40,15 +40,39 @@ jobs:
       - name: Install Versu Node Plugin
         run: npm i -g @versu/plugin-node
 
-      - name: Run Versu
+      # Two-stage release: prepare writes the new versions and changelogs
+      # without touching git, the tree is built and tested, and only then
+      # does finalize commit, push and tag. A failed build or test leaves
+      # nothing committed, pushed or tagged.
+      - name: Prepare release
+        id: prepare
+        uses: versuhq/versu@v4
+        with:
+          mode: prepare
+          dry-run: ${{ inputs.dry-run }}
+
+      # Build outputs (dist/, version.ts, *.tsbuildinfo, coverage/) are
+      # git-ignored, so finalize leaves them out of the release commit.
+      - name: Build and test the release
+        if: steps.prepare.outputs.bumped == 'true' && !inputs.dry-run
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      # Finalize reports the whole release (including created-tags), so the
+      # steps below read its outputs.
+      - name: Finalize release
         id: versu
         uses: versuhq/versu@v4
         with:
+          mode: finalize
           dry-run: ${{ inputs.dry-run }}
 
       # The repo-level vX.Y.Z / vN tags follow @versu/action, since they are
       # what consumers of `uses: versuhq/versu@vN` resolve against. dist/ is
-      # not tracked on main; it is built here and committed only on the tag.
+      # not tracked on main; it was built from the release tree above and is
+      # committed only on the tag.
       - name: Update action repo tags
         if: steps.versu.outputs.bumped == 'true' && !inputs.dry-run
         env:
@@ -66,14 +90,9 @@ jobs:
           module_id=$(echo "$module" | jq -r '.id')
           notes=$(echo "$NOTES_PATHS" | jq -r --arg id "$module_id" '.[] | select(.moduleId == $id) | .path')
 
-          # Build the action bundle from the release commit that Versu just pushed
-          git fetch origin main
-          git checkout --force --detach origin/main
-          npm ci
-          npm run build
-
-          # dist/ is git-ignored, so the tag gets a detached commit (never
-          # pushed to main) carrying the freshly built bundle
+          # dist/ is git-ignored, so the tag gets a detached commit on top of
+          # the release commit (never pushed to main) carrying the bundle
+          git checkout --detach
           git add -f packages/action/dist
           git commit -m "chore: add @versu/action dist for v$version"
 
