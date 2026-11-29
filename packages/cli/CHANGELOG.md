@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [4.0.0](https://github.com/versuhq/versu/compare/@versu/cli@3.2.0...@versu/cli@4.0.0) - 2026-11-29
+
+### ✨ Features
+
+- Add run full, run prepare and run finalize ([13be3dc](https://github.com/versuhq/versu/commit/13be3dc8ad0a51a3d41b68326d0280e7550de240)) (cli)
+
 ## [3.1.2](https://github.com/versuhq/versu/compare/v3.1.1...@versu/cli@3.1.2) - 2026-07-12
 
 ### 📝 Documentation

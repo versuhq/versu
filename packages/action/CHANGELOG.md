@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [4.0.0](https://github.com/versuhq/versu/compare/@versu/action@3.2.0...@versu/action@4.0.0) - 2026-11-29
+
+### ✨ Features
+
+- Add mode and state-file inputs for two-stage releases ([8aed82a](https://github.com/versuhq/versu/commit/8aed82a30a872f1ba1f68b63b5ad93f304fd47f8)) (action)
+
 ## [3.2.0](https://github.com/versuhq/versu/compare/@versu/action@3.1.2...@versu/action@3.2.0) - 2026-07-14
 
 ### ✨ Features

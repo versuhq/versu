@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## 2026-11-29
+
+### 🚀 Module Releases
+
+- [versu](./CHANGELOG.md) - [3.3.0](https://github.com/versuhq/versu/compare/versu@3.2.0...versu@3.3.0)
+- [@versu/action](packages/action/CHANGELOG.md) - [4.0.0](https://github.com/versuhq/versu/compare/@versu/action@3.2.0...@versu/action@4.0.0)
+- [@versu/cli](packages/cli/CHANGELOG.md) - [4.0.0](https://github.com/versuhq/versu/compare/@versu/cli@3.2.0...@versu/cli@4.0.0)
+- [@versu/core](packages/core/CHANGELOG.md) - [4.0.0](https://github.com/versuhq/versu/compare/@versu/core@3.2.0...@versu/core@4.0.0)
+
+## 📝 Other Changes
+
+#### ✨ Features
+
+- Add mode and state-file inputs for two-stage releases ([8aed82a](https://github.com/versuhq/versu/commit/8aed82a30a872f1ba1f68b63b5ad93f304fd47f8)) (action)
+
+#### 📝 Documentation
+
+- Refer to the Versu API in the README ([66ac1a0](https://github.com/versuhq/versu/commit/66ac1a01774e44889b8015f57e65d142d3f04b50))
+
 ## 2026-07-14
 
 ### 🚀 Module Releases

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [4.0.0](https://github.com/versuhq/versu/compare/@versu/core@3.2.0...@versu/core@4.0.0) - 2026-11-29
+
+### ✨ Features
+
+- Split releases into prepare and finalize ([cd7846b](https://github.com/versuhq/versu/commit/cd7846b6ced3718cf0a43468e9e83ef73b982e2e)) (core)
+
 ## [3.2.0](https://github.com/versuhq/versu/compare/@versu/core@3.1.2...@versu/core@3.2.0) - 2026-07-14
 
 ### 🔁 CI
