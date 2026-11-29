@@ -38,7 +38,7 @@ jobs:
 
       - name: Versu Semantic Evolution
         id: versu
-        uses: versuhq/versu@v3
+        uses: versuhq/versu@v4
         with:
           dry-run: false
           # Optional - Versu will auto-detect your project type
@@ -60,7 +60,7 @@ If auto-detection fails, Versu will throw an error asking you to explicitly spec
 
 ```yaml
 - name: Versu Semantic Evolution
-  uses: versuhq/versu@v3
+  uses: versuhq/versu@v4
   with:
     # Required if auto-detection fails
     adapter: gradle
@@ -93,7 +93,7 @@ jobs:
         run: npm install -g @versu/plugin-gradle
 
       - name: Create pre-release versions
-        uses: versuhq/versu@v3
+        uses: versuhq/versu@v4
         with:
           prerelease-mode: true
           prerelease-id: alpha
@@ -126,7 +126,7 @@ jobs:
         run: npm install -g @versu/plugin-gradle
 
       - name: Create timestamp versions
-        uses: versuhq/versu@v3
+        uses: versuhq/versu@v4
         with:
           prerelease-mode: true
           prerelease-id: alpha
@@ -164,7 +164,7 @@ jobs:
         run: npm install -g @versu/plugin-gradle
 
       - name: Create Gradle SNAPSHOT versions
-        uses: versuhq/versu@v3
+        uses: versuhq/versu@v4
         with:
           append-snapshot: true
 ```
@@ -212,7 +212,7 @@ This applies `-SNAPSHOT` suffix to **all** module versions, generating versions 
 ```yaml
 - name: Versu Semantic Evolution
   id: versu
-  uses: versuhq/versu@v3
+  uses: versuhq/versu@v4
   
 - name: Check if bumped
   if: steps.versu.outputs.bumped == 'true'
@@ -246,7 +246,7 @@ For workflows where you want to handle git operations manually:
 
 ```yaml
 - name: Version modules (no git operations)
-  uses: versuhq/versu@v3
+  uses: versuhq/versu@v4
   with:
     adapter: gradle
     push-changes: false    # Disable automatic commit/push
@@ -267,7 +267,7 @@ To update files that depend on the new version (generated sources, lockfiles, do
 ```yaml
 - name: Prepare release
   id: versu
-  uses: versuhq/versu@v3
+  uses: versuhq/versu@v4
   with:
     mode: prepare          # write versions, changelogs, release notes; no git
 
@@ -276,7 +276,7 @@ To update files that depend on the new version (generated sources, lockfiles, do
   run: npm ci && npm run codegen
 
 - name: Finalize release
-  uses: versuhq/versu@v3
+  uses: versuhq/versu@v4
   with:
     mode: finalize         # commit everything, push, tag
 ```
@@ -643,7 +643,7 @@ jobs:
       - name: Release version
         if: github.ref == 'refs/heads/main'
         id: release
-        uses: versuhq/versu@v3
+        uses: versuhq/versu@v4
         with:
           push-changes: true
           create-tags: true
@@ -652,7 +652,7 @@ jobs:
       - name: Pre-release version
         if: github.ref == 'refs/heads/develop'
         id: prerelease
-        uses: versuhq/versu@v3
+        uses: versuhq/versu@v4
         with:
           prerelease-mode: true
           prerelease-id: beta
@@ -664,7 +664,7 @@ jobs:
       - name: CI version
         if: startsWith(github.ref, 'refs/heads/feature/')
         id: ci
-        uses: versuhq/versu@v3
+        uses: versuhq/versu@v4
         with:
           prerelease-mode: true
           prerelease-id: alpha
