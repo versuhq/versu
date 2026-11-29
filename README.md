@@ -63,7 +63,7 @@ Versu provides three packages for different use cases. For more details, see the
 
 ### [@versu/core](packages/core)
 
-Core library with the `VersuRunner` API for programmatic version management. Framework-agnostic and extensible through plugins.
+Core library with the `Versu` API for programmatic version management. Framework-agnostic and extensible through plugins.
 
 **Use when:** Building custom tools or integrations that need version management.
 
