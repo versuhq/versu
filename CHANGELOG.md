@@ -11,6 +11,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🚀 Module Releases
 
+- [versu](./CHANGELOG.md) - [3.3.2](https://github.com/versuhq/versu/compare/versu@3.3.1...versu@3.3.2)
+- [@versu/action](packages/action/CHANGELOG.md) - [4.0.2](https://github.com/versuhq/versu/compare/@versu/action@4.0.1...@versu/action@4.0.2)
+- [@versu/cli](packages/cli/CHANGELOG.md) - [4.0.2](https://github.com/versuhq/versu/compare/@versu/cli@4.0.1...@versu/cli@4.0.2)
+- [@versu/core](packages/core/CHANGELOG.md) - [4.0.2](https://github.com/versuhq/versu/compare/@versu/core@4.0.1...@versu/core@4.0.2)
+
+## 📝 Other Changes
+
+#### 🎨 Styling
+
+- Fix new lines and comments ([2e9e65c](https://github.com/versuhq/versu/commit/2e9e65c3b1abd361e41441f5e3827357e4e9adf5))
+
+#### 🔁 CI
+
+- Build and test the release before committing and tagging ([4a7438e](https://github.com/versuhq/versu/commit/4a7438efc86562cd3dc6021bb5e488c37390d2e9))
+- Skip finalize on dry runs ([99007d3](https://github.com/versuhq/versu/commit/99007d39cd2627a0832937b74e57b701f25a7a11))
+
+## 2026-11-29
+
+### 🚀 Module Releases
+
 - [versu](./CHANGELOG.md) - [3.3.1](https://github.com/versuhq/versu/compare/versu@3.3.0...versu@3.3.1)
 - [@versu/action](packages/action/CHANGELOG.md) - [4.0.1](https://github.com/versuhq/versu/compare/@versu/action@4.0.0...@versu/action@4.0.1)
 - [@versu/cli](packages/cli/CHANGELOG.md) - [4.0.1](https://github.com/versuhq/versu/compare/@versu/cli@4.0.0...@versu/cli@4.0.1)
