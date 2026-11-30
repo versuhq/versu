@@ -1,6 +1,6 @@
 {
   "name": "@versu/core",
-  "version": "4.2.2",
+  "version": "5.0.0",
   "description": "Versu (Core Library)",
   "type": "module",
   "main": "dist/index.js",

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [5.0.0](https://github.com/versuhq/versu/compare/@versu/action@4.2.2...@versu/action@5.0.0) - 2026-11-30
+
+### ✨ Features
+
+* Replace Handlebars templates with render functions ([ac4fcdf](https://github.com/versuhq/versu/commit/ac4fcdf29d863761b4d99c2d04e1751120487b6c)) (core)
+
 ## [4.2.2](https://github.com/versuhq/versu/compare/@versu/action@4.2.1...@versu/action@4.2.2) - 2026-11-30
 
 ### 🤖 Build
