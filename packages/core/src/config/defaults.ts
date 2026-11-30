@@ -1,14 +1,24 @@
 import { Commit } from "conventional-commits-parser";
 import { getShortSha } from "../git/index.js";
-import { VersuConfigWithDefaults } from "./types.js";
-import { CommitGroup, Context } from "conventional-changelog-writer";
-import { mainRootTemplate } from "./templates/main-root.js";
-import { commitPartial } from "./templates/commit.js";
-import { headerPartial } from "./templates/header.js";
-import { footerPartial } from "./templates/footer.js";
-import { mainModuleTemplate } from "./templates/main-module.js";
-import { mainReleaseRootTemplate } from "./templates/main-release-root.js";
-import { mainReleaseModuleTemplate } from "./templates/main-release-module.js";
+import {
+  ChangesTemplateContext,
+  ModuleChangesConfig,
+  VersuConfigWithDefaults,
+} from "./types.js";
+import type {
+  CommitGroup,
+  FinalTemplateContext,
+  Options,
+} from "conventional-changelog-writer";
+import {
+  commitPartial,
+  footerPartial,
+  headerPartial,
+  mainModuleTemplate,
+  mainReleaseModuleTemplate,
+  mainReleaseRootTemplate,
+  mainRootTemplate,
+} from "./templates/index.js";
 
 const issueRegex = /\((\w+\s)?#([0-9]+)\)/;
 
@@ -32,7 +42,7 @@ function commitGroupsSort(a: CommitGroup<Commit>, b: CommitGroup<Commit>) {
   return order.indexOf(a.title || "") - order.indexOf(b.title || "");
 }
 
-function transform(commit: Commit, context: Context<Commit>) {
+function transform(commit: Commit, context: FinalTemplateContext<Commit>) {
   const typeMap: Record<string, string> = {
     feat: "✨ Features",
     fix: "🐛 Bug Fixes",
@@ -47,7 +57,7 @@ function transform(commit: Commit, context: Context<Commit>) {
     revert: "⏪ Revert",
   };
 
-  const versuContext = context as Context<Commit> & { provider?: string };
+  const versuContext = context as ChangesTemplateContext;
 
   // 1. Create a patch for the commit to place modified properties
   const commitPatch = {} as Partial<Commit> & { shortHash?: string };
@@ -83,6 +93,31 @@ function transform(commit: Commit, context: Context<Commit>) {
   }
 
   return commitPatch;
+}
+
+/**
+ * Changes configuration rendering with the given main template and the
+ * default partials, commit grouping, group order and transform.
+ */
+function changesConfig(
+  template: (context: ChangesTemplateContext) => string,
+): ModuleChangesConfig {
+  // The writer types the context as its own; Versu's adds fields on top
+  // (see ChangesTemplateContext), hence the casts.
+  const options: Options<Commit> = {
+    // How to group the commits (mapped in transform)
+    groupBy: "type",
+    // The order sections appear in the changelog
+    commitGroupsSort,
+    // Transform raw commit data into "Keep a Changelog" format
+    transform,
+    // Render functions
+    template: template as Options<Commit>["template"],
+    headerPartial,
+    commitPartial: commitPartial as Options<Commit>["commitPartial"],
+    footerPartial,
+  };
+  return { context: { prependPlaceholder }, options };
 }
 
 /**
@@ -157,103 +192,11 @@ export const DEFAULT_CONFIG: VersuConfigWithDefaults = {
     },
   },
   changelog: {
-    root: {
-      // 1. CONTEXT: Global variables for the templates
-      context: {
-        prependPlaceholder,
-      },
-
-      // 2. OPTIONS: Logic and Templates
-      options: {
-        // How to group the commits (mapped in transform)
-        groupBy: "type",
-
-        // The order sections appear in the changelog
-        commitGroupsSort,
-
-        // Transform raw commit data into "Keep a Changelog" format
-        transform,
-
-        // HANDLEBARS TEMPLATES
-        mainTemplate: mainRootTemplate,
-        commitPartial,
-        headerPartial,
-        footerPartial,
-      },
-    },
-    module: {
-      // 1. CONTEXT: Global variables for the templates
-      context: {
-        prependPlaceholder,
-      },
-
-      // 2. OPTIONS: Logic and Templates
-      options: {
-        // How to group the commits (mapped in transform)
-        groupBy: "type",
-
-        // The order sections appear in the changelog
-        commitGroupsSort,
-
-        // Transform raw commit data into "Keep a Changelog" format
-        transform,
-
-        // HANDLEBARS TEMPLATES
-        mainTemplate: mainModuleTemplate,
-        commitPartial,
-        headerPartial,
-        footerPartial,
-      },
-    },
+    root: changesConfig(mainRootTemplate),
+    module: changesConfig(mainModuleTemplate),
   },
   release: {
-    root: {
-      // 1. CONTEXT: Global variables for the templates
-      context: {
-        prependPlaceholder,
-      },
-
-      // 2. OPTIONS: Logic and Templates
-      options: {
-        // How to group the commits (mapped in transform)
-        groupBy: "type",
-
-        // The order sections appear in the changelog
-        commitGroupsSort,
-
-        // Transform raw commit data into "Keep a Changelog" format
-        transform,
-
-        // HANDLEBARS TEMPLATES
-        mainTemplate: mainReleaseRootTemplate,
-        commitPartial,
-        headerPartial,
-        footerPartial,
-      },
-    },
-    module: {
-      // 1. CONTEXT: Global variables for the templates
-      context: {
-        prependPlaceholder,
-      },
-
-      // 2. OPTIONS: Logic and Templates
-      options: {
-        // How to group the commits (mapped in transform)
-        groupBy: "type",
-
-        // The order sections appear in the changelog
-        commitGroupsSort,
-
-        // Transform raw commit data into "Keep a Changelog" format
-        transform,
-
-        // HANDLEBARS TEMPLATES
-        mainTemplate: mainReleaseModuleTemplate,
-        commitPartial,
-        headerPartial,
-        footerPartial,
-      },
-    },
+    root: changesConfig(mainReleaseRootTemplate),
+    module: changesConfig(mainReleaseModuleTemplate),
   },
 };

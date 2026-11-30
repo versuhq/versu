@@ -1,30 +1,50 @@
-export const mainModuleTemplate = `{{~#if prepend}}{{> header}}
-{{prependPlaceholder}}
+import { heading, segments } from "conventional-changelog-writer";
+import type { ChangesTemplateContext } from "../types.js";
+import {
+  changelogFooter,
+  changelogHeader,
+  commitGroups,
+  compareUrl,
+  linkOrText,
+  releaseUrl,
+} from "./shared.js";
 
-{{/if~}}
-{{~#if version}}
-{{~#if linkCompare}}
-## [{{version}}]({{repoUrl}}/compare/{{previousTag}}...{{currentTag}}) - {{date}}
-{{~else}}
-## [{{version}}]({{repoUrl}}/releases/tag/{{currentTag}}) - {{date}}
-{{~/if}}
-{{~else}}
-{{~#if previousTag}}
-## [Unreleased]({{repoUrl}}/compare/{{previousTag}}...HEAD) - {{date}}
-{{~else}}
-## Unreleased
-{{~/if}}
-{{~/if}}
+/**
+ * Renders the heading of a module's changelog entry:
+ *
+ * - a release links its version to the comparison with the previous tag, or
+ *   to its release when there is no previous tag;
+ * - otherwise, "Unreleased", linked to the changes since the previous tag
+ *   and dated when there is one.
+ *
+ * Without the repository URL, the version or "Unreleased" is not linked.
+ */
+function versionHeading(context: ChangesTemplateContext): string {
+  const { version, previousTag, currentTag, repoUrl, date } = context;
 
-{{#each commitGroups}}
+  if (version) {
+    const target =
+      context.linkCompare && previousTag
+        ? compareUrl(repoUrl, previousTag, currentTag)
+        : releaseUrl(repoUrl, currentTag);
+    return heading(2, `${linkOrText(version, target)} - ${date}`);
+  }
 
-### {{title}}
+  if (!previousTag) return heading(2, "Unreleased");
 
-{{#each commits}}
-{{> commit}}
-{{/each}}
-{{/each}}
-{{#if prepend}}
+  const unreleased = linkOrText(
+    "Unreleased",
+    compareUrl(repoUrl, previousTag, "HEAD"),
+  );
+  return heading(2, `${unreleased} - ${date}`);
+}
 
-{{> footer}}{{/if}}
-`;
+/** Renders a module's changelog entry. */
+export function mainModuleTemplate(context: ChangesTemplateContext): string {
+  return segments(
+    changelogHeader(context),
+    versionHeading(context),
+    commitGroups(context, 3),
+    changelogFooter(context),
+  );
+}

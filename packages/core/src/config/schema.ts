@@ -63,7 +63,11 @@ const contextSchema = z.object({
   commitGroups: z.array(commitGroupSchema).optional(),
   noteGroups: z.array(noteGroupSchema).optional(),
   linkCompare: z.boolean().optional(),
+  preamble: z.string().optional(),
 });
+
+/** Renders text from the template context (`template` and most partials). */
+const renderFunctionSchema = z.function({ input: [z.any()], output: z.any() });
 
 const optionsSchema = z.object({
   groupBy: z.string().optional(), // not accurate
@@ -98,11 +102,13 @@ const optionsSchema = z.object({
     .function({ input: [z.union([z.string(), z.date()])], output: z.string() })
     .optional(),
   skip: z.function({ input: [z.any()], output: z.boolean() }).optional(),
-  mainTemplate: z.string().optional(),
-  headerPartial: z.string().optional(),
-  commitPartial: z.string().optional(),
-  footerPartial: z.string().optional(),
-  partials: z.record(z.string(), z.string().nullable()).optional(),
+  template: renderFunctionSchema.optional(),
+  headerPartial: renderFunctionSchema.optional(),
+  preamblePartial: renderFunctionSchema.optional(),
+  commitPartial: z
+    .function({ input: [z.any(), z.any()], output: z.any() })
+    .optional(),
+  footerPartial: renderFunctionSchema.optional(),
 });
 
 /**

@@ -45,27 +45,27 @@
   ],
   "types": "dist/index.d.ts",
   "dependencies": {
-    "@oclif/core": "^4.11.8",
-    "@oclif/plugin-autocomplete": "^3.2.50",
-    "@oclif/plugin-commands": "^4.1.59",
-    "@oclif/plugin-help": "^6.2.52",
-    "@oclif/plugin-not-found": "^3.2.88",
-    "@oclif/plugin-search": "^1.2.50",
-    "@oclif/plugin-version": "^2.2.49",
-    "@oclif/plugin-warn-if-update-available": "^3.1.65",
+    "@oclif/core": "^5.1.12",
+    "@oclif/plugin-autocomplete": "^4.0.6",
+    "@oclif/plugin-commands": "^5.0.13",
+    "@oclif/plugin-help": "^7.0.10",
+    "@oclif/plugin-not-found": "^4.0.7",
+    "@oclif/plugin-search": "^2.0.14",
+    "@oclif/plugin-version": "^3.0.11",
+    "@oclif/plugin-warn-if-update-available": "^4.0.5",
     "@versu/core": "^4.2.2",
-    "chalk": "^5.6.2",
+    "chalk": "^6.0.1",
     "debug": "^4.4.3",
-    "ora": "^9.4.0"
+    "ora": "^10.0.0"
   },
   "devDependencies": {
-    "@oclif/test": "^4.1.19",
+    "@oclif/test": "^5.0.3",
     "@types/debug": "^4.1.13",
-    "@types/node": "^24.13.2",
-    "oclif": "^4.23.16",
+    "@types/node": "^24.19.4",
+    "oclif": "^6.0.15",
     "shx": "^0.4.0",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=24"

@@ -2,8 +2,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { ModuleChangeResult } from "../services/version-applier.js";
 import {
-  Context,
-  Options,
+  type TemplateContext,
   writeChangelogString,
 } from "conventional-changelog-writer";
 import { logger } from "../utils/logger.js";
@@ -16,16 +15,12 @@ import {
   parseTagName,
 } from "../git/index.js";
 import { isReleaseVersion } from "../semver/index.js";
-import { ModuleChangesConfig } from "../config/types.js";
+import { ModuleChangesConfig, VersuTemplateContext } from "../config/types.js";
 import { GitOptions } from "../git/types.js";
-import Handlebars from "handlebars";
 import type { ChangesRendererResult } from "../services/changes-renderer.js";
 
-Handlebars.registerHelper("eq", (a, b) => a === b);
-Handlebars.registerHelper("ne", (a, b) => a !== b);
-Handlebars.registerHelper("and", (a, b) => a && b);
-Handlebars.registerHelper("or", (a, b) => a || b);
-Handlebars.registerHelper("not", (a) => !a);
+/** Context the templates render with: the writer's plus Versu's own values. */
+type RenderContext = TemplateContext<Commit> & VersuTemplateContext;
 
 /** Update or create changes file for a module. */
 async function updateChangesFile(
@@ -140,22 +135,31 @@ export async function generateChangesForModules(
       : undefined;
     const previousTag = lastTag || undefined;
 
+    const context: RenderContext = {
+      version: version,
+      previousTag: previousTag,
+      previousTagVersion: previousTag
+        ? parseTagName(previousTag, tagVersionPrefix).version
+        : undefined,
+      currentTag: currentTag,
+      linkCompare: previousTag && currentTag ? true : false,
+      ...contextRepository,
+      ...config.context,
+      prependPlaceholder,
+      prepend,
+      provider,
+      moduleTagName: (moduleName, version) =>
+        getModuleTagName(
+          moduleName,
+          version,
+          tagVersionPrefix,
+          stripModulePrefix,
+        ),
+    };
     const changesContent = await writeChangelogString(
       commits,
-      {
-        version: version,
-        previousTag: previousTag,
-        previousTagVersion: previousTag
-          ? parseTagName(previousTag, tagVersionPrefix).version
-          : undefined,
-        currentTag: currentTag,
-        linkCompare: previousTag && currentTag ? true : false,
-        ...contextRepository,
-        ...config?.context,
-        prepend,
-        provider,
-      } as Context<Commit>,
-      config?.options as Options<Commit>,
+      context,
+      config.options,
     );
 
     if (dryRun) {
@@ -237,23 +241,32 @@ export async function generateRootChanges(
     : undefined;
   const previousTag = lastTag || undefined;
 
+  const context: RenderContext = {
+    moduleResults,
+    version: version,
+    previousTag: previousTag,
+    previousTagVersion: previousTag
+      ? parseTagName(previousTag, tagVersionPrefix).version
+      : undefined,
+    currentTag: currentTag,
+    linkCompare: previousTag && currentTag ? true : false,
+    ...contextRepository,
+    ...config.context,
+    prependPlaceholder,
+    prepend,
+    provider,
+    moduleTagName: (moduleName, version) =>
+      getModuleTagName(
+        moduleName,
+        version,
+        tagVersionPrefix,
+        stripeModulePrefix,
+      ),
+  };
   const changesContent = await writeChangelogString(
     commits,
-    {
-      moduleResults,
-      version: version,
-      previousTag: previousTag,
-      previousTagVersion: previousTag
-        ? parseTagName(previousTag, tagVersionPrefix).version
-        : undefined,
-      currentTag: currentTag,
-      linkCompare: previousTag && currentTag ? true : false,
-      ...contextRepository,
-      ...config?.context,
-      prepend,
-      provider,
-    } as Context<Commit>,
-    config?.options as Options<Commit>,
+    context,
+    config.options,
   );
 
   if (dryRun) {

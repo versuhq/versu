@@ -1,18 +1,15 @@
-export const mainReleaseModuleTemplate = `## What's changed
-{{#each commitGroups}}
+import { heading, segments } from "conventional-changelog-writer";
+import type { ChangesTemplateContext } from "../types.js";
+import { commitGroups, fullChangelog } from "./shared.js";
 
-### {{title}}
-
-{{#each commits}}
-{{> commit}}
-{{/each}}
-{{/each}}
-
-**Full Changelog:** {{#if linkCompare~}}
-[\`{{previousTagVersion}}...{{version}}\`]({{repoUrl}}/compare/{{previousTag}}...{{currentTag}})
-{{else~}}
-[\`{{version}}\`]({{repoUrl}}/releases/tag/{{currentTag}})
-{{/if}}
-
-{{> footer}}
-`;
+/** Renders a module's release notes. */
+export function mainReleaseModuleTemplate(
+  context: ChangesTemplateContext,
+): string {
+  return segments(
+    heading(2, "What's changed"),
+    commitGroups(context, 3),
+    fullChangelog(context),
+    context.footerPartial(context),
+  );
+}

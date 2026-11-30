@@ -1,34 +1,20 @@
-export const mainRootTemplate = `{{~#if prepend}}{{> header}}
-{{prependPlaceholder}}
+import { heading, segments } from "conventional-changelog-writer";
+import type { ChangesTemplateContext } from "../types.js";
+import {
+  changelogFooter,
+  changelogHeader,
+  commitGroups,
+  moduleReleases,
+} from "./shared.js";
 
-{{/if~}}
-## {{date}}
-{{#if moduleResults}}
-
-### 🚀 Module Releases
-
-{{#each moduleResults}}
-{{~#if declaredVersion~}}
-{{~#if isRelease~}}
-- [{{name}}]({{path}}/CHANGELOG.md) - [{{to}}]({{@root.repoUrl}}/compare/{{name}}@{{from}}...{{name}}@{{to}})
-{{~else~}}
-- [{{name}}]({{path}}/CHANGELOG.md) - Unreleased
-{{~/if}}
-
-{{/if~}}
-{{/each}}
-{{/if}}
-
-## 📝 Other Changes
-{{#each commitGroups}}
-
-#### {{title}}
-
-{{#each commits}}
-{{> commit}}
-{{/each}}
-{{/each}}
-{{#if prepend}}
-
-{{> footer}}{{/if}}
-`;
+/** Renders the root changelog entry of a multi-module project. */
+export function mainRootTemplate(context: ChangesTemplateContext): string {
+  return segments(
+    changelogHeader(context),
+    heading(2, context.date),
+    moduleReleases(context, true),
+    heading(2, "📝 Other Changes"),
+    commitGroups(context, 4),
+    changelogFooter(context),
+  );
+}

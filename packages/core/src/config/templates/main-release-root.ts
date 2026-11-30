@@ -1,36 +1,17 @@
-export const mainReleaseRootTemplate = `## What's changed
-{{#if moduleResults}}
+import { heading, segments } from "conventional-changelog-writer";
+import type { ChangesTemplateContext } from "../types.js";
+import { commitGroups, fullChangelog, moduleReleases } from "./shared.js";
 
-### 🚀 Module Releases
-
-{{#each moduleResults}}
-{{#if declaredVersion}}
-{{#if (ne type "root")}}
-{{#if isRelease}}
-- [{{name}}]({{path}}/CHANGELOG.md) - [{{to}}]({{@root.repoUrl}}/compare/{{getModuleTagName name from}}...{{getModuleTagName name to}})
-{{else}}
-- [{{name}}]({{path}}/CHANGELOG.md) - Unreleased
-{{/if}}
-{{/if}}
-{{/if}}
-{{/each}}
-{{/if}}
-
-## 📝 Other Changes
-{{#each commitGroups}}
-
-#### {{title}}
-
-{{#each commits}}
-{{> commit}}
-{{/each}}
-{{/each}}
-
-**Full Changelog:** {{#if linkCompare~}}
-[\`{{previousTagVersion}}...{{version}}\`]({{repoUrl}}/compare/{{previousTag}}...{{currentTag}})
-{{else~}}
-[\`{{version}}\`]({{repoUrl}}/releases/tag/{{currentTag}})
-{{/if}}
-
-{{> footer}}
-`;
+/** Renders the root release notes of a multi-module project. */
+export function mainReleaseRootTemplate(
+  context: ChangesTemplateContext,
+): string {
+  return segments(
+    heading(2, "What's changed"),
+    moduleReleases(context, false),
+    heading(2, "📝 Other Changes"),
+    commitGroups(context, 4),
+    fullChangelog(context),
+    context.footerPartial(context),
+  );
+}

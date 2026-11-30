@@ -43,25 +43,24 @@
   ],
   "types": "dist/index.d.ts",
   "dependencies": {
-    "conventional-changelog-writer": "^8.4.0",
-    "conventional-commits-parser": "^6.4.0",
-    "cosmiconfig": "^9.0.2",
+    "conventional-changelog-writer": "^9.3.0",
+    "conventional-commits-parser": "^7.1.4",
+    "cosmiconfig": "^10.0.1",
     "deepmerge": "^4.3.1",
-    "execa": "^9.6.1",
+    "execa": "^10.2.1",
     "fast-glob": "^3.3.3",
-    "handlebars": "^4.7.9",
-    "semver": "^7.8.5",
-    "typescript": "^6.0.3",
-    "yaml": "^2.9.0",
-    "zod": "^4.4.3"
+    "semver": "^7.8.6",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^24.13.2",
-    "@types/semver": "^7.7.1",
-    "@vitest/coverage-v8": "^4.1.9",
-    "eslint": "^10.5.0",
-    "prettier": "^3.8.4",
-    "vitest": "^4.1.9"
+    "@types/node": "^24.19.4",
+    "@types/semver": "^7.8.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=24"

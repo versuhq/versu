@@ -3,7 +3,6 @@ import { MapModuleRegistry, type ModuleRegistry } from "./module-registry.js";
 import { VersionManager } from "./version-manager.js";
 import {
   getCurrentCommitSha,
-  getModuleTagName,
   getProviderName,
   isWorkingDirectoryClean,
 } from "../git/index.js";
@@ -17,7 +16,6 @@ import {
 import { ChangesRenderer, ChangesRendererResult } from "./changes-renderer.js";
 import { Module } from "../adapters/project-information.js";
 import { Commit } from "conventional-commits-parser";
-import Handlebars from "handlebars";
 import {
   RELEASE_STATE_SCHEMA_VERSION,
   ReleaseState,
@@ -117,7 +115,7 @@ export class ReleasePreparer {
 
   /**
    * Sets up what only changelog and release notes rendering needs: the
-   * provider (for links) and the tag-name template helper.
+   * provider (for links).
    *
    * @returns The prepare options, with the provider filled in when detected.
    */
@@ -134,21 +132,6 @@ export class ReleasePreparer {
     }
 
     logger.info("Provider set to", { provider });
-
-    // Registered on every prepare (replacing any earlier one) so templates use
-    // this release's tag naming, not that of the first release in the process.
-    const { tagVersionPrefix, stripModulePrefix } = options;
-
-    Handlebars.registerHelper(
-      "getModuleTagName",
-      (moduleName: string, version: string) =>
-        getModuleTagName(
-          moduleName,
-          version,
-          tagVersionPrefix,
-          stripModulePrefix,
-        ),
-    );
 
     return { ...options, provider };
   }
