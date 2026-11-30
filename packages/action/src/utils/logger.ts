@@ -32,27 +32,29 @@ function formatMessage(
   context?: Record<string, unknown>,
 ): string {
   const result = message instanceof Error ? message.toString() : message;
-  
+
   if (!context || Object.keys(context).length === 0) {
     return result;
   }
 
   const entries = Object.entries(context);
-  
+
   // Check if we have any arrays
-  const hasArrays = entries.some(([_, value]) => Array.isArray(value) && value.length > 0);
-  
+  const hasArrays = entries.some(
+    ([_, value]) => Array.isArray(value) && value.length > 0,
+  );
+
   // If we have arrays, always use multi-line format
   if (hasArrays) {
     const lines: string[] = [];
-    
+
     for (const [key, value] of entries) {
       if (Array.isArray(value)) {
         if (value.length === 0) {
           lines.push(`  ${key}: none`);
         } else {
           lines.push(`  ${key}:`);
-          value.forEach(item => {
+          value.forEach((item) => {
             const itemStr = formatElement(item);
             lines.push(`    - ${itemStr}`);
           });
@@ -62,16 +64,16 @@ function formatMessage(
         lines.push(`  ${key}: ${valueStr}`);
       }
     }
-    
+
     return `${result}\n${lines.join("\n")}`;
   }
-  
+
   // Calculate inline length for non-array entries
   const totalLength = entries.reduce((sum, [key, value]) => {
     const valueStr = formatElement(value);
     return sum + key.length + valueStr.length;
   }, 0);
-  
+
   // Use inline format for simple cases: <= 3 keys and reasonable total length
   if (entries.length <= 3 && totalLength < 80) {
     const inline = entries
@@ -82,7 +84,7 @@ function formatMessage(
       .join(" ");
     return `${result} (${inline})`;
   }
-  
+
   // Use multi-line format for complex cases
   const multiline = entries
     .map(([key, value]) => {

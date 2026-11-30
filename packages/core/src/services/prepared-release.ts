@@ -110,7 +110,7 @@ export class PreparedRelease {
     }
 
     const resolved = resolveFinalizeOptions(options, this.state.dryRun);
-    
+
     if (this.state.dryRun && !resolved.dryRun) {
       throw new Error(
         "This release was prepared in dry-run mode, so no files were written. " +
@@ -119,7 +119,7 @@ export class PreparedRelease {
     }
 
     this.status = "finalizing";
-    
+
     try {
       const result = await this.performFinalize(resolved);
       this.status = "finalized";
@@ -216,7 +216,7 @@ export class PreparedRelease {
 
     for (const change of expected) {
       const module = projectInformation.modules.get(change.id);
-    
+
       if (!module) {
         mismatches.push({
           id: change.id,
@@ -254,7 +254,7 @@ export class PreparedRelease {
    */
   private async commitPushAndTag(options: ResolvedFinalizeOptions) {
     const { settings } = this.state;
-    
+
     const gitOperations = new GitOperations({
       repoRoot: this.context.repoRoot,
       dryRun: options.dryRun,
@@ -286,7 +286,7 @@ export class PreparedRelease {
 
     const { repoRoot } = this.context;
     const relativePath = path.relative(repoRoot, this.stateFile);
-    
+
     if (
       !relativePath ||
       relativePath.startsWith("..") ||
@@ -297,7 +297,7 @@ export class PreparedRelease {
 
     const gitDirectory = await getGitDirectory({ cwd: repoRoot });
     const relativeToGitDirectory = path.relative(gitDirectory, this.stateFile);
-    
+
     if (
       !relativeToGitDirectory.startsWith("..") &&
       !path.isAbsolute(relativeToGitDirectory)
@@ -319,9 +319,9 @@ export class PreparedRelease {
       });
       return;
     }
-    
+
     await deleteReleaseState(this.stateFile);
-    
+
     logger.debug("Release state removed", { path: this.stateFile });
   }
 }
