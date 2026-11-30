@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: release
@@ -26,6 +25,10 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0 # Full history for commit analysis
+          # Pushes made with the default GITHUB_TOKEN trigger no workflows.
+          # With this token, the release's tag pushes trigger
+          # dispatch-publish.yml (on: push: tags).
+          token: ${{ secrets.RELEASE_TOKEN }}
 
       - name: Use Node.js
         uses: actions/setup-node@v6
@@ -70,7 +73,7 @@ jobs:
           npm test
 
       # Finalize commits, pushes and tags, then creates a GitHub release per
-      # tag and dispatches dispatch-publish.yml once for the release.
+      # tag. The tag pushes trigger dispatch-publish.yml.
       #
       # The action's release lives on the repo-level vX.Y.Z tag created below,
       # so it gets none here.
@@ -90,9 +93,6 @@ jobs:
           dry-run: ${{ inputs.dry-run }}
           create-releases: true
           exclude-from-release: '@versu/action'
-          publish-workflow: dispatch-publish.yml
-          # Not on npm: the root and the action (released as vX.Y.Z below)
-          exclude-from-publish: 'versu, @versu/action'
 
       # The repo-level vX.Y.Z / vN tags follow @versu/action, since they are
       # what consumers of `uses: versuhq/versu@vN` resolve against. dist/ is

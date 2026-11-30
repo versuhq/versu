@@ -1,19 +1,21 @@
-name: Publish (Manual)
+name: Publish
 
-# Dispatched by the Release workflow (the action's publish-workflow input)
-# once per release, at its first tag. Every tag of a release is on the same
-# release commit, so the checkout is the whole release.
+# Runs for each published package's tag that a release pushes (the release
+# job pushes with a token whose pushes trigger workflows). Can also be run by
+# hand at a tag: gh workflow run dispatch-publish.yml --ref <tag>
 on:
+  push:
+    tags:
+      - "@versu/core@*"
+      - "@versu/cli@*"
   workflow_dispatch:
-    inputs:
-      modules:
-        description: "Modules to publish, dependencies first (JSON array of { name, version, tag }, set by Versu)"
-        required: true
 
 jobs:
   publish:
     name: Publish
     runs-on: ubuntu-latest
+    # A manual run must be at a package's tag
+    if: startsWith(github.ref_name, '@versu/core@') || startsWith(github.ref_name, '@versu/cli@')
 
     permissions:
       contents: read
@@ -39,11 +41,8 @@ jobs:
       - name: Test all packages
         run: npm test
 
-      # In the order Versu gives them: dependencies first
-      - name: Publish packages
+      - name: Publish package
         env:
-          MODULES: ${{ inputs.modules }}
-        run: |
-          for name in $(jq -r '.[].name' <<< "$MODULES"); do
-            npm publish --workspace "$name" --access public
-          done
+          TAG: ${{ github.ref_name }}
+        # @versu/core@4.2.1 -> @versu/core
+        run: npm publish --workspace "${TAG%@*}" --access public
