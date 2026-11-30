@@ -20,6 +20,16 @@ const config = {
     ) {
       return
     }
+    // Suppress top-level `this` warnings from node_modules: the @actions/*
+    // packages ship as ES modules compiled with TypeScript's __awaiter
+    // helper, which checks `this` at the top of each file. In an ES module
+    // that `this` is undefined either way, so the rewrite is harmless.
+    if (
+      warning.code === 'THIS_IS_UNDEFINED' &&
+      warning.id?.includes('node_modules')
+    ) {
+      return
+    }
     warn(warning)
   },
   plugins: [
