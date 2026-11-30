@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [4.1.0](https://github.com/versuhq/versu/compare/@versu/action@4.0.2...@versu/action@4.1.0) - 2026-11-30
+
+### ✨ Features
+
+- Create GitHub releases and dispatch a publish workflow ([982d214](https://github.com/versuhq/versu/commit/982d214cd61dbe0ae0f28e259d5392d08a604593)) (action)
+
+### 🐛 Bug Fixes
+
+- Read the action's repository only when its path is needed ([a376754](https://github.com/versuhq/versu/commit/a376754860f405f197e85566a71324fe003e6ca5)) (action)
+
+### 🎨 Styling
+
+- Remove trailing whitespace and reformat long lines ([d3f8ed6](https://github.com/versuhq/versu/commit/d3f8ed67ee587757da842244ffa6f3df8ed3059a))
+
 ## [4.0.1](https://github.com/versuhq/versu/compare/@versu/action@4.0.0...@versu/action@4.0.1) - 2026-11-29
 
 ### 📝 Documentation

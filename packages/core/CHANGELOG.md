@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [4.1.0](https://github.com/versuhq/versu/compare/@versu/core@4.0.2...@versu/core@4.1.0) - 2026-11-30
+
+### 🎨 Styling
+
+- Remove trailing whitespace and reformat long lines ([d3f8ed6](https://github.com/versuhq/versu/commit/d3f8ed67ee587757da842244ffa6f3df8ed3059a))
+
 ## [4.0.0](https://github.com/versuhq/versu/compare/@versu/core@3.2.0...@versu/core@4.0.0) - 2026-11-29
 
 ### ✨ Features
