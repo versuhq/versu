@@ -1,18 +1,17 @@
 name: Publish (Manual)
 
-# Dispatched by the Release workflow after a bump
+# Dispatched by the Release workflow (the action's publish-workflow input)
+# once per created tag, at that tag's ref, e.g. @versu/core@4.1.0.
 on:
   workflow_dispatch:
-    inputs:
-      packages:
-        description: "Space-separated package names to publish (e.g. @versu/core @versu/cli)"
-        type: string
-        required: true
 
 jobs:
   publish:
     name: Publish
     runs-on: ubuntu-latest
+    # Only these packages are published to npm; the root (versu@…) and
+    # @versu/action@… tags are skipped.
+    if: startsWith(github.ref_name, '@versu/core@') || startsWith(github.ref_name, '@versu/cli@')
 
     permissions:
       contents: read
@@ -38,10 +37,8 @@ jobs:
       - name: Test all packages
         run: npm test
 
-      - name: Publish workspaces
+      - name: Publish workspace
         env:
-          PACKAGES: ${{ inputs.packages }}
-        run: |
-          for package in $PACKAGES; do
-            npm publish --workspace "$package" --access public
-          done
+          TAG: ${{ github.ref_name }}
+        # @versu/core@4.1.0 -> @versu/core
+        run: npm publish --workspace "${TAG%@*}" --access public

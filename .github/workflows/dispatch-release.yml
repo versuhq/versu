@@ -60,8 +60,10 @@ jobs:
           npm run build
           npm test
 
-      # Finalize reports the whole release (including created-tags), so the
-      # steps below read its outputs.
+      # Finalize commits, pushes and tags, then creates a GitHub release per
+      # tag and dispatches dispatch-publish.yml at each tag (tags pushed with
+      # GITHUB_TOKEN don't trigger tag workflows). The action's release lives
+      # on the repo-level vX.Y.Z tag created below, so it gets none here.
       # Skipped on dry runs: a dry-run prepare saves no state, so there is
       # nothing to finalize.
       - name: Finalize release
@@ -71,6 +73,9 @@ jobs:
         with:
           mode: finalize
           dry-run: ${{ inputs.dry-run }}
+          create-releases: true
+          exclude-from-release: '@versu/action'
+          publish-workflow: dispatch-publish.yml
 
       # The repo-level vX.Y.Z / vN tags follow @versu/action, since they are
       # what consumers of `uses: versuhq/versu@vN` resolve against. dist/ is
@@ -111,64 +116,3 @@ jobs:
           else
             gh release create "v$version" --title "v$version" --generate-notes
           fi
-
-      - name: Create GitHub releases
-        if: steps.versu.outputs.bumped == 'true' && !inputs.dry-run
-        uses: actions/github-script@v9
-        env:
-          CREATED_TAGS: ${{ steps.versu.outputs.created-tags }}
-          NOTES_PATHS: ${{ steps.versu.outputs.release-notes-paths }}
-        with:
-          script: |
-            const fs = require("fs");
-
-            const createdTags = JSON.parse(process.env.CREATED_TAGS);
-            const notesPaths = JSON.parse(process.env.NOTES_PATHS);
-
-            for (const { moduleId, tag } of createdTags) {
-              // The action release lives on the repo-level vX.Y.Z tag instead
-              if (tag.startsWith("@versu/action@")) continue;
-
-              const notes = notesPaths.find((entry) => entry.moduleId === moduleId);
-
-              await github.rest.repos.createRelease({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                tag_name: tag,
-                name: tag,
-                body: notes ? fs.readFileSync(notes.path, "utf8") : undefined,
-                // Fall back to GitHub's auto-generated notes if none were rendered
-                generate_release_notes: !notes,
-              });
-            }
-
-      # Tags pushed with GITHUB_TOKEN don't trigger tag workflows,
-      # so publishing is dispatched explicitly.
-      - name: Trigger publish
-        if: steps.versu.outputs.bumped == 'true' && !inputs.dry-run
-        uses: actions/github-script@v9
-        env:
-          CHANGED_MODULES: ${{ steps.versu.outputs.changed-modules }}
-        with:
-          script: |
-            const changedModules = JSON.parse(process.env.CHANGED_MODULES);
-
-            // Only these workspaces are published to npm
-            const publishable = ["@versu/core", "@versu/cli"];
-
-            const packages = changedModules
-              .map((module) => module.name)
-              .filter((name) => publishable.includes(name));
-
-            if (packages.length === 0) {
-              core.info("No publishable packages changed - skipping publish dispatch");
-              return;
-            }
-
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: "dispatch-publish.yml",
-              ref: "main",
-              inputs: { packages: packages.join(" ") },
-            });
