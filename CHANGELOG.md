@@ -11,6 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🚀 Module Releases
 
+* [versu](./CHANGELOG.md) - [4.0.2](https://github.com/versuhq/versu/compare/versu@4.0.1...versu@4.0.2)
+* [@versu/core](packages/core/CHANGELOG.md) - [5.0.2](https://github.com/versuhq/versu/compare/@versu/core@5.0.1...@versu/core@5.0.2)
+* [@versu/action](packages/action/CHANGELOG.md) - [5.0.3](https://github.com/versuhq/versu/compare/@versu/action@5.0.2...@versu/action@5.0.3)
+* [@versu/cli](packages/cli/CHANGELOG.md) - [5.0.2](https://github.com/versuhq/versu/compare/@versu/cli@5.0.1...@versu/cli@5.0.2)
+
+## 📝 Other Changes
+
+#### 🤖 Build
+
+* Drop stale allowScripts entries ([f482507](https://github.com/versuhq/versu/commit/f4825071b5a147d1f090f7e7e4bbea8d201f45e6))
+
+## 2026-11-30
+
+### 🚀 Module Releases
+
 * [versu](./CHANGELOG.md) - [4.0.1](https://github.com/versuhq/versu/compare/versu@4.0.0...versu@4.0.1)
 * [@versu/core](packages/core/CHANGELOG.md) - [5.0.1](https://github.com/versuhq/versu/compare/@versu/core@5.0.0...@versu/core@5.0.1)
 * [@versu/action](packages/action/CHANGELOG.md) - [5.0.2](https://github.com/versuhq/versu/compare/@versu/action@5.0.1...@versu/action@5.0.2)
