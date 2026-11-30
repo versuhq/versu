@@ -64,12 +64,15 @@ jobs:
       # tag and dispatches dispatch-publish.yml at each tag (tags pushed with
       # GITHUB_TOKEN don't trigger tag workflows). The action's release lives
       # on the repo-level vX.Y.Z tag created below, so it gets none here.
-      # Skipped on dry runs: a dry-run prepare saves no state, so there is
-      # nothing to finalize.
+      # It runs the action being released (`./` is the root action.yml, whose
+      # dist/ the step above just built and tested), so versu releases
+      # itself with its own latest action.
+      # Skipped on dry runs (a dry-run prepare saves no state) and when
+      # nothing was bumped (nothing to finalize, and no dist/ was built).
       - name: Finalize release
         id: versu
-        if: ${{ !inputs.dry-run }}
-        uses: versuhq/versu@v4
+        if: steps.prepare.outputs.bumped == 'true' && !inputs.dry-run
+        uses: ./
         with:
           mode: finalize
           dry-run: ${{ inputs.dry-run }}
