@@ -145,10 +145,14 @@ export class VersionBumper {
 
     // Step 3: Apply version calculations and transformations
     logger.info("Calculating actual versions");
-    return this.applyVersionCalculations(
+    const processedModuleChanges = this.applyVersionCalculations(
       cascadedChanges,
       effectivePrereleaseId,
     );
+
+    // Step 4: Dependencies first, so tags, changelogs and anything that
+    // follows the release (GitHub releases, publishing) go in that order
+    return this.orderByDependencies(processedModuleChanges);
   }
 
   /**
@@ -456,5 +460,85 @@ export class VersionBumper {
       moduleCount: processedModuleChanges.length,
     });
     return processedModuleChanges;
+  }
+
+  /**
+   * Orders changes so that each module comes before the modules it affects
+   * (directly or through other modules, changed or not), e.g. a library
+   * before the applications that depend on it.
+   *
+   * The sort is stable: modules with no order between them keep their input
+   * order, and so do modules that affect each other (a cycle).
+   *
+   * @param changes - The processed module changes to order
+   * @returns A new array with the same changes, in dependency order
+   */
+  private orderByDependencies(
+    changes: ProcessedModuleChange[],
+  ): ProcessedModuleChange[] {
+    const ids = new Set(changes.map((change) => change.module.id));
+
+    // For each change, the other changed modules it affects, through any modules
+    const affects = new Map<string, Set<string>>();
+    for (const { module } of changes) {
+      const affected = new Set<string>();
+      for (const id of this.reachableFrom(module.id)) {
+        if (ids.has(id) && id !== module.id) affected.add(id);
+      }
+      affects.set(module.id, affected);
+    }
+
+    // A module waits for the modules that affect it, unless they also wait for it
+    const waitsFor = new Map<string, Set<string>>(
+      changes.map((change) => [change.module.id, new Set<string>()]),
+    );
+    for (const [id, affected] of affects) {
+      for (const other of affected) {
+        const isCycle = affects.get(other)?.has(id) ?? false;
+        if (!isCycle) {
+          waitsFor.get(other)?.add(id);
+        }
+      }
+    }
+
+    const ordered: ProcessedModuleChange[] = [];
+    const remaining = [...changes];
+    while (remaining.length > 0) {
+      // The first change, in input order, with nothing left to wait for
+      const index = remaining.findIndex(
+        (change) => waitsFor.get(change.module.id)?.size === 0,
+      );
+      const [next] = remaining.splice(index === -1 ? 0 : index, 1);
+      if (!next) break;
+
+      ordered.push(next);
+      for (const waiting of waitsFor.values()) {
+        waiting.delete(next.module.id);
+      }
+    }
+
+    return ordered;
+  }
+
+  /** Every module reachable from `id` through `affectedModules`. */
+  private reachableFrom(id: string): Set<string> {
+    const modules = this.moduleRegistry.getModules();
+    const reached = new Set<string>();
+    const queue = [id];
+
+    for (
+      let current = queue.shift();
+      current !== undefined;
+      current = queue.shift()
+    ) {
+      for (const affected of modules.get(current)?.affectedModules ?? []) {
+        if (!reached.has(affected)) {
+          reached.add(affected);
+          queue.push(affected);
+        }
+      }
+    }
+
+    return reached;
   }
 }
