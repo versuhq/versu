@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [4.2.2](https://github.com/versuhq/versu/compare/@versu/core@4.2.1...@versu/core@4.2.2) - 2026-11-30
+
+### ♻️ Refactor
+
+- Import the manual plugin's helpers from their modules ([309691f](https://github.com/versuhq/versu/commit/309691f799fac26301bcf640c881b11fe90806cb)) (core)
+
 ## [4.2.0](https://github.com/versuhq/versu/compare/@versu/core@4.1.0...@versu/core@4.2.0) - 2026-11-30
 
 ### ✨ Features

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [4.2.2](https://github.com/versuhq/versu/compare/@versu/cli@4.2.1...@versu/cli@4.2.2) - 2026-11-30
+
+### 🤖 Build
+
+- Drop shx from the action and update it to 0.4 in the cli ([b2eaabb](https://github.com/versuhq/versu/commit/b2eaabba16326f5e54cfc92fccd6f21e22c4fc45))
+
 ## [4.0.0](https://github.com/versuhq/versu/compare/@versu/cli@3.2.0...@versu/cli@4.0.0) - 2026-11-29
 
 ### ✨ Features

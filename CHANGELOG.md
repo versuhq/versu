@@ -11,6 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🚀 Module Releases
 
+- [versu](./CHANGELOG.md) - [3.5.2](https://github.com/versuhq/versu/compare/versu@3.5.1...versu@3.5.2)
+- [@versu/core](packages/core/CHANGELOG.md) - [4.2.2](https://github.com/versuhq/versu/compare/@versu/core@4.2.1...@versu/core@4.2.2)
+- [@versu/action](packages/action/CHANGELOG.md) - [4.2.2](https://github.com/versuhq/versu/compare/@versu/action@4.2.1...@versu/action@4.2.2)
+- [@versu/cli](packages/cli/CHANGELOG.md) - [4.2.2](https://github.com/versuhq/versu/compare/@versu/cli@4.2.1...@versu/cli@4.2.2)
+
+## 📝 Other Changes
+
+#### 🤖 Build
+
+- Drop shx from the action and update it to 0.4 in the cli ([b2eaabb](https://github.com/versuhq/versu/commit/b2eaabba16326f5e54cfc92fccd6f21e22c4fc45))
+
+## 2026-11-30
+
+### 🚀 Module Releases
+
 - [versu](./CHANGELOG.md) - [3.5.1](https://github.com/versuhq/versu/compare/versu@3.5.0...versu@3.5.1)
 - [@versu/core](packages/core/CHANGELOG.md) - [4.2.1](https://github.com/versuhq/versu/compare/@versu/core@4.2.0...@versu/core@4.2.1)
 - [@versu/action](packages/action/CHANGELOG.md) - [4.2.1](https://github.com/versuhq/versu/compare/@versu/action@4.2.0...@versu/action@4.2.1)
