@@ -26,26 +26,21 @@ function getGitHubActionRef(): string {
   return process.env.GITHUB_ACTION_REF || "main";
 }
 
-/** Repository identifier for the currently executing GitHub Action. @private */
-const GITHUB_ACTION_REPOSITORY = getGitHubActionRepository();
-
-/** Git ref of the currently executing GitHub Action. @private */
-const GITHUB_ACTION_REF = getGitHubActionRef();
-
-/** Absolute path to the root directory of the currently executing GitHub Action. @private */
-const ACTION_FILE_PATH = join(
-  RUNNER_ACTIONS_PATH,
-  GITHUB_ACTION_REPOSITORY,
-  GITHUB_ACTION_REF,
-);
-
 /**
  * Constructs an absolute path to a file within the GitHub Action directory.
+ * Reads the environment only when called, so loading this module works for
+ * local actions (`uses: ./`), where GITHUB_ACTION_REPOSITORY is empty.
  * @param relativePath - Path relative to the action's root directory
  * @returns Absolute path to the file on the GitHub Actions runner
+ * @throws {Error} If GITHUB_ACTION_REPOSITORY environment variable is not set
  */
 export function getGitHubActionPath(relativePath: string): string {
-  return join(ACTION_FILE_PATH, relativePath);
+  return join(
+    RUNNER_ACTIONS_PATH,
+    getGitHubActionRepository(),
+    getGitHubActionRef(),
+    relativePath,
+  );
 }
 
 /**
