@@ -1,17 +1,19 @@
 name: Publish (Manual)
 
 # Dispatched by the Release workflow (the action's publish-workflow input)
-# once per created tag, at that tag's ref, e.g. @versu/core@4.1.0.
+# once per release, at its first tag. Every tag of a release is on the same
+# release commit, so the checkout is the whole release.
 on:
   workflow_dispatch:
+    inputs:
+      modules:
+        description: "Modules to publish, dependencies first (JSON array of { name, version, tag }, set by Versu)"
+        required: true
 
 jobs:
   publish:
     name: Publish
     runs-on: ubuntu-latest
-    # Only these packages are published to npm; the root (versu@…) and
-    # @versu/action@… tags are skipped.
-    if: startsWith(github.ref_name, '@versu/core@') || startsWith(github.ref_name, '@versu/cli@')
 
     permissions:
       contents: read
@@ -37,8 +39,11 @@ jobs:
       - name: Test all packages
         run: npm test
 
-      - name: Publish workspace
+      # In the order Versu gives them: dependencies first
+      - name: Publish packages
         env:
-          TAG: ${{ github.ref_name }}
-        # @versu/core@4.1.0 -> @versu/core
-        run: npm publish --workspace "${TAG%@*}" --access public
+          MODULES: ${{ inputs.modules }}
+        run: |
+          for name in $(jq -r '.[].name' <<< "$MODULES"); do
+            npm publish --workspace "$name" --access public
+          done

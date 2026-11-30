@@ -42,8 +42,8 @@ jobs:
 
       # Both stages run this repository's own action (`uses: ./`, the root
       # action.yml), so they always run the same version of it. dist/ is
-      # git-ignored, so build it before prepare; prepare's clean-tree check
-      # ignores the build outputs.
+      # git-ignored, so we need to build it before prepare. This works since
+      # prepare's clean-tree check ignores the build outputs.
       - name: Build the action
         run: |
           npm ci
@@ -70,12 +70,15 @@ jobs:
           npm test
 
       # Finalize commits, pushes and tags, then creates a GitHub release per
-      # tag and dispatches dispatch-publish.yml at each tag (tags pushed with
-      # GITHUB_TOKEN don't trigger tag workflows). The action's release lives
-      # on the repo-level vX.Y.Z tag created below, so it gets none here.
+      # tag and dispatches dispatch-publish.yml once for the release.
+      #
+      # The action's release lives on the repo-level vX.Y.Z tag created below,
+      # so it gets none here.
+      #
       # It runs the action being released (`./` is the root action.yml, whose
       # dist/ the step above just rebuilt from the release tree and tested),
       # so versu releases itself with its own latest action.
+      #
       # Skipped on dry runs (a dry-run prepare saves no state) and when
       # nothing was bumped (nothing to finalize).
       - name: Finalize release
@@ -88,6 +91,8 @@ jobs:
           create-releases: true
           exclude-from-release: '@versu/action'
           publish-workflow: dispatch-publish.yml
+          # Not on npm: the root and the action (released as vX.Y.Z below)
+          exclude-from-publish: 'versu, @versu/action'
 
       # The repo-level vX.Y.Z / vN tags follow @versu/action, since they are
       # what consumers of `uses: versuhq/versu@vN` resolve against. dist/ is
