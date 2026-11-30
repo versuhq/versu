@@ -1,4 +1,5 @@
 import * as core from '@actions/core';
+import * as github from '@actions/github';
 import {
   FinalizeOptions,
   PrepareOptions,
@@ -11,9 +12,21 @@ import {
   logger,
 } from '@versu/core';
 import { ActionsLogger } from './utils/logger.js';
-import { parseBooleanInput, parseStringInput, parseStringInputWithDefault } from './utils/actions.js';
+import {
+  parseBooleanInput,
+  parseBooleanInputWithDefault,
+  parseListInput,
+  parseRequiredStringInput,
+  parseStringInput,
+  parseStringInputWithDefault,
+} from './utils/actions.js';
 import { VERSION, PACKAGE_NAME } from './utils/version.js';
 import { githubContext } from './github/github-context.js';
+import {
+  PostReleaseOptions,
+  GitHubClient,
+  PostReleaseRunner,
+} from './github/post-release.js';
 
 /**
  * Main entry point for Versu GitHub Action
@@ -43,7 +56,7 @@ export async function run(): Promise<void> {
       fromRef = baseSha;
     }
 
-    const dryRun = parseBooleanInput('dry-run');
+    const dryRun = parseBooleanInputWithDefault('dry-run', false);
     const stateFile = parseStringInput('state-file');
 
     const prepareInputs: Omit<PrepareOptions, 'dryRun' | 'stateFile'> = {
@@ -96,6 +109,41 @@ export async function run(): Promise<void> {
     
     if (savedStateFile) {
       core.setOutput('state-file', savedStateFile);
+    }
+
+    // Prepare creates no tags, so releases and publish dispatches only
+    // follow the stages that tag: full and finalize.
+    if (mode === 'prepare') {
+      return;
+    }
+
+    const postRelease: PostReleaseOptions = {
+      repoRoot,
+      createReleases: parseBooleanInputWithDefault('create-releases', false),
+      excludeFromRelease: parseListInput('exclude-from-release'),
+      publishWorkflow: parseStringInput('publish-workflow'),
+      dryRun,
+    };
+
+    const token = parseRequiredStringInput(
+      'github-token',
+      () => 'The github-token input is required to create releases or dispatch the publish workflow'
+    );
+
+    const postReleaseRunner = new PostReleaseRunner(
+      new GitHubClient(github.getOctokit(token), githubContext),
+    );
+
+    const { createdReleases, dispatchedWorkflows, failures } =
+      await postReleaseRunner.run(result, postRelease);
+
+    core.setOutput('created-releases', JSON.stringify(createdReleases));
+    core.setOutput('dispatched-workflows', JSON.stringify(dispatchedWorkflows));
+
+    if (failures.length > 0) {
+      throw new Error(
+        `The release was tagged and pushed, but ${failures.length} post-release step(s) failed:\n- ${failures.join('\n- ')}`,
+      );
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);

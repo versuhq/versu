@@ -78,6 +78,22 @@ inputs:
     description: "Prefix to add on tag versions (e.g., 'v', default: empty)"
     required: false
     default: ''
+  create-releases:
+    description: "Create a GitHub release for each created tag ('full' and 'finalize' modes), with the module's release notes as the body, or GitHub's generated notes when there are none. Needs 'contents: write'"
+    required: false
+    default: 'false'
+  exclude-from-release:
+    description: 'Module names that get no GitHub release, separated by commas or newlines. Their tags are still created and their publish workflow still dispatched'
+    required: false
+    default: ''
+  publish-workflow:
+    description: "Workflow file (e.g. dispatch-publish.yml) to dispatch once per created tag, at that tag's ref ('full' and 'finalize' modes). The workflow reads the tag from github.ref_name. Needs 'actions: write'"
+    required: false
+    default: ''
+  github-token:
+    description: 'Token used to create GitHub releases and dispatch the publish workflow'
+    required: false
+    default: ${{ github.token }}
 outputs:
   state-file:
     description: 'Path of the saved release state (prepare mode only, empty in dry-run)'
@@ -93,6 +109,10 @@ outputs:
     description: 'JSON array of { moduleId, path } of generated changelog files'
   release-notes-paths:
     description: 'JSON array of { moduleId, path } of generated release notes files'
+  created-releases:
+    description: 'JSON array of { moduleId, tag, url } of created GitHub releases (with create-releases)'
+  dispatched-workflows:
+    description: 'JSON array of { moduleId, tag, workflow } of dispatched publish workflows (with publish-workflow)'
 runs:
   using: 'node24'
   main: 'dist/index.cjs'

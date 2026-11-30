@@ -50,6 +50,28 @@ jobs:
           echo "Changed: ${{ steps.versu.outputs['changed-modules'] }}"
 ```
 
+### GitHub Releases and Publishing
+
+The action can create a GitHub release for each tag it creates, and dispatch your publish workflow once per tag, at that tag's ref:
+
+```yaml
+permissions:
+  contents: write # Push commits and tags, create releases
+  actions: write  # Dispatch the publish workflow
+
+# ...
+
+      - name: Versu Semantic Evolution
+        uses: versuhq/versu@v4
+        with:
+          create-releases: true
+          # Optional - module names that get no GitHub release
+          # exclude-from-release: my-internal-module
+          publish-workflow: publish.yml
+```
+
+Tags pushed with `GITHUB_TOKEN` don't trigger `on: push: tags` workflows, which is why publishing is dispatched. The publish workflow only needs `on: workflow_dispatch`; it runs at the tag, and `github.ref_name` holds the tag name. See [GitHub Releases and Publishing](https://versuhq.github.io/tools/github-action#github-releases-and-publishing).
+
 ### Adapter Auto-Detection
 
 Versu automatically detects your project type based on currently installed adapters plugins. Each plugin is responsible for analyzing the repository structure and files to determine if they are applicable. For example, the Gradle plugin looks for `build.gradle`, `build.gradle.kts`, `settings.gradle`, or `settings.gradle.kts` files to determine if it should be used.

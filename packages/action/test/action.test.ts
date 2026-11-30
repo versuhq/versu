@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as core from '@actions/core';
 import { runReleaseStage, type ReleaseResult } from '@versu/core';
 import { run } from '../src/action.js';
+import * as github from '@actions/github';
+import { fakeOctokit, type FakeOctokit } from './fake-octokit.js';
 
 // Inputs come from a plain object; outputs and failures are recorded.
 vi.mock('@actions/core', () => ({
@@ -23,6 +25,12 @@ vi.mock('@versu/core', async (importOriginal) => ({
   runReleaseStage: vi.fn(),
 }));
 
+// Fake the GitHub API; GitHubClient and the post-release steps run for real.
+vi.mock('@actions/github', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@actions/github')>()),
+  getOctokit: vi.fn(),
+}));
+
 const RESULT: ReleaseResult = {
   bumped: true,
   discoveredModules: [],
@@ -33,6 +41,7 @@ const RESULT: ReleaseResult = {
 };
 
 let inputs: Record<string, string>;
+let octokit: FakeOctokit;
 
 function stageOptions(): Record<string, unknown> {
   expect(runReleaseStage).toHaveBeenCalledTimes(1);
@@ -47,8 +56,14 @@ describe('GitHub Action', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     inputs = {};
-    vi.mocked(core.getInput).mockImplementation((name: string) => inputs[name] ?? '');
+    // github-token falls back to a token, as action.yml defaults it to the workflow's
+    vi.mocked(core.getInput).mockImplementation(
+      (name: string) => inputs[name] ?? (name === 'github-token' ? 'token' : ''),
+    );
     vi.mocked(runReleaseStage).mockResolvedValue({ result: RESULT, stateFile: null });
+    process.env.GITHUB_REPOSITORY = 'acme/widgets';
+    octokit = fakeOctokit();
+    vi.mocked(github.getOctokit).mockReturnValue(octokit as unknown as ReturnType<typeof github.getOctokit>);
   });
 
   it('runs a full release by default, passing both stages\' inputs', async () => {
@@ -99,10 +114,12 @@ describe('GitHub Action', () => {
     await run();
 
     const options = stageOptions();
-    for (const key of ['dryRun', 'pushChanges', 'createTags', 'generateChangelog', 'prereleaseId', 'changelogFilename']) {
+    for (const key of ['pushChanges', 'createTags', 'generateChangelog', 'prereleaseId', 'changelogFilename']) {
       expect(options[key]).toBeUndefined();
     }
+    // These two default in the action itself
     expect(options.tagVersionPrefix).toBe('');
+    expect(options.dryRun).toBe(false);
   });
 
   it('sets every output from the result', async () => {
@@ -115,6 +132,8 @@ describe('GitHub Action', () => {
       'created-tags': JSON.stringify(RESULT.createdTags),
       'changelog-paths': JSON.stringify(RESULT.changelogPaths),
       'release-notes-paths': '[]',
+      'created-releases': '[]',
+      'dispatched-workflows': '[]',
     });
   });
 
@@ -133,5 +152,90 @@ describe('GitHub Action', () => {
     await run();
 
     expect(core.setFailed).toHaveBeenCalledWith('Action failed: push rejected');
+  });
+  describe('releases and publish dispatches', () => {
+    beforeEach(() => {
+      inputs = { 'create-releases': 'true', 'publish-workflow': 'publish.yml', 'github-token': 'token' };
+    });
+
+    it('creates a release and dispatches the publish workflow for each created tag', async () => {
+      await run();
+
+      expect(github.getOctokit).toHaveBeenCalledWith('token');
+      expect(octokit.rest.repos.createRelease).toHaveBeenCalledWith({
+        owner: 'acme',
+        repo: 'widgets',
+        tag_name: 'v1.1.0',
+        name: 'v1.1.0',
+        body: undefined,
+        generate_release_notes: true,
+      });
+      expect(octokit.rest.actions.createWorkflowDispatch).toHaveBeenCalledWith({
+        owner: 'acme',
+        repo: 'widgets',
+        workflow_id: 'publish.yml',
+        ref: 'v1.1.0',
+      });
+      expect(outputs()['created-releases']).toBe(
+        JSON.stringify([{ moduleId: ':', tag: 'v1.1.0', url: 'https://github.test/releases/v1.1.0' }]),
+      );
+      expect(outputs()['dispatched-workflows']).toBe(
+        JSON.stringify([{ moduleId: ':', tag: 'v1.1.0', workflow: 'publish.yml' }]),
+      );
+      expect(core.setFailed).not.toHaveBeenCalled();
+    });
+
+    it('does nothing in prepare mode, which creates no tags', async () => {
+      inputs.mode = 'prepare';
+
+      await run();
+
+      expect(github.getOctokit).not.toHaveBeenCalled();
+      expect(outputs()).not.toHaveProperty('created-releases');
+    });
+
+    it('only logs in a dry run', async () => {
+      inputs['dry-run'] = 'true';
+
+      await run();
+
+      expect(octokit.rest.repos.createRelease).not.toHaveBeenCalled();
+      expect(octokit.rest.actions.createWorkflowDispatch).not.toHaveBeenCalled();
+      expect(outputs()['created-releases']).toBe('[]');
+      expect(outputs()['dispatched-workflows']).toBe('[]');
+      expect(core.setFailed).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when nothing was tagged', async () => {
+      vi.mocked(runReleaseStage).mockResolvedValue({ result: { ...RESULT, createdTags: [] }, stateFile: null });
+
+      await run();
+
+      expect(octokit.rest.repos.createRelease).not.toHaveBeenCalled();
+      expect(octokit.rest.actions.createWorkflowDispatch).not.toHaveBeenCalled();
+      expect(outputs()['created-releases']).toBe('[]');
+      expect(core.setFailed).not.toHaveBeenCalled();
+    });
+
+    it('fails without a token', async () => {
+      inputs['github-token'] = '';
+
+      await run();
+
+      expect(github.getOctokit).not.toHaveBeenCalled();
+      expect(core.setFailed).toHaveBeenCalledWith(expect.stringMatching(/github-token input is required/));
+    });
+
+    it('sets the outputs, then fails, when a step fails', async () => {
+      octokit.rest.repos.createRelease.mockRejectedValue(new Error('already_exists'));
+
+      await run();
+
+      expect(octokit.rest.actions.createWorkflowDispatch).toHaveBeenCalled();
+      expect(outputs()['created-releases']).toBe('[]');
+      expect(core.setFailed).toHaveBeenCalledWith(
+        expect.stringMatching(/1 post-release step\(s\) failed:\n- GitHub release for v1\.1\.0: already_exists/),
+      );
+    });
   });
 });

@@ -60,12 +60,27 @@ export function parseBooleanInput(name: string): boolean | undefined {
 }
 
 /**
+ * Reads a required boolean input. Throws if the input is not set.
+ * @param name - Input name as declared in action.yml
+ * @returns The parsed boolean value
+ * @throws If the input is not set
+ */
+export function parseRequiredBooleanInput(name: string, message?: () => string): boolean {
+  const value = parseBooleanInput(name);
+  if (value === undefined) throw new Error(message?.() ?? `Required input '${name}' is not set`);
+  return value;
+}
+
+/**
  * Reads a boolean input with a default value.
  * @param name - Input name as declared in action.yml
  * @param defaultValue - Default value to use if the input is not set
  * @returns The parsed value, or the default if the input is empty
  */
-export function parseBooleanInputWithDefault(name: string, defaultValue: boolean): boolean {
+export function parseBooleanInputWithDefault(
+  name: string,
+  defaultValue: boolean,
+): boolean {
   return parseBooleanInput(name) ?? defaultValue;
 }
 
@@ -80,11 +95,45 @@ export function parseStringInput(name: string): string | undefined {
 }
 
 /**
+ * Reads a required string input. Throws if the input is not set.
+ * @param name - Input name as declared in action.yml
+ * @returns The value of the input
+ * @throws If the input is not set
+ */
+export function parseRequiredStringInput(name: string, message?: () => string): string {
+  const value = parseStringInput(name);
+  if (value === undefined) throw new Error(message?.() ?? `Required input '${name}' is not set`);
+  return value;
+}
+
+/**
  * Reads a string input with a default value.
  * @param name - Input name as declared in action.yml
  * @param defaultValue - Default value to use if the input is not set
  * @returns The value, or the default if the input is empty
  */
-export function parseStringInputWithDefault(name: string, defaultValue: string): string {
+export function parseStringInputWithDefault(
+  name: string,
+  defaultValue: string,
+): string {
   return parseStringInput(name) ?? defaultValue;
+}
+
+/**
+ * Reads a list input: items separated by commas or newlines, trimmed, with
+ * empty items dropped. Throws if the input is required but not set.
+ * @param name - Input name as declared in action.yml
+ * @param options - Options for the input, e.g., whether it is required
+ * @returns The items; empty when the input is empty
+ * @throws If the input is required but not set
+ */
+export function parseListInput(
+  name: string, 
+  options: { required?: boolean } = {}
+): string[] {
+  return core
+    .getInput(name, options)
+    .split(/[,\n]/)
+    .map((item) => item.trim())
+    .filter((item) => item !== "");
 }
