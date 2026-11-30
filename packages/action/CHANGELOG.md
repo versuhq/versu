@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [4.2.0](https://github.com/versuhq/versu/compare/@versu/action@4.1.0...@versu/action@4.2.0) - 2026-11-30
+
+### ✨ Features
+
+- Pass the modules to publish to the publish workflow ([2cb2ede](https://github.com/versuhq/versu/commit/2cb2edefa026f28c66e5ba1cbe29d690ce97395a)) (action)
+
 ## [4.1.0](https://github.com/versuhq/versu/compare/@versu/action@4.0.2...@versu/action@4.1.0) - 2026-11-30
 
 ### ✨ Features

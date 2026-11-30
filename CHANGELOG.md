@@ -11,6 +11,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🚀 Module Releases
 
+- [versu](./CHANGELOG.md) - [3.5.0](https://github.com/versuhq/versu/compare/versu@3.4.0...versu@3.5.0)
+- [@versu/core](packages/core/CHANGELOG.md) - [4.2.0](https://github.com/versuhq/versu/compare/@versu/core@4.1.0...@versu/core@4.2.0)
+- [@versu/action](packages/action/CHANGELOG.md) - [4.2.0](https://github.com/versuhq/versu/compare/@versu/action@4.1.0...@versu/action@4.2.0)
+- [@versu/cli](packages/cli/CHANGELOG.md) - [4.2.0](https://github.com/versuhq/versu/compare/@versu/cli@4.1.0...@versu/cli@4.2.0)
+
+## 📝 Other Changes
+
+#### ✨ Features
+
+- Pass the modules to publish to the publish workflow ([2cb2ede](https://github.com/versuhq/versu/commit/2cb2edefa026f28c66e5ba1cbe29d690ce97395a)) (action)
+
+#### 🔁 CI
+
+- Prepare releases with the action being released too ([a6ba545](https://github.com/versuhq/versu/commit/a6ba545c8ff41ebaa95bc7c7b6baf77a42cf11f6))
+- Publish the modules Versu passes, in its order ([3dd9437](https://github.com/versuhq/versu/commit/3dd94375ddbd687cfeb6c7ccea23aae2035c7edd))
+
+## 2026-11-30
+
+### 🚀 Module Releases
+
 - [versu](./CHANGELOG.md) - [3.4.0](https://github.com/versuhq/versu/compare/versu@3.3.2...versu@3.4.0)
 - [@versu/action](packages/action/CHANGELOG.md) - [4.1.0](https://github.com/versuhq/versu/compare/@versu/action@4.0.2...@versu/action@4.1.0)
 - [@versu/cli](packages/cli/CHANGELOG.md) - [4.1.0](https://github.com/versuhq/versu/compare/@versu/cli@4.0.2...@versu/cli@4.1.0)

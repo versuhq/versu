@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [4.2.0](https://github.com/versuhq/versu/compare/@versu/core@4.1.0...@versu/core@4.2.0) - 2026-11-30
+
+### ✨ Features
+
+- Release modules in dependency order ([0ae55da](https://github.com/versuhq/versu/commit/0ae55da2df230aa12ab687744b32514ea1597d31)) (core)
+
 ## [4.1.0](https://github.com/versuhq/versu/compare/@versu/core@4.0.2...@versu/core@4.1.0) - 2026-11-30
 
 ### 🎨 Styling
