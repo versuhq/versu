@@ -11,6 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🚀 Module Releases
 
+* [versu](./CHANGELOG.md) - [4.0.1](https://github.com/versuhq/versu/compare/versu@4.0.0...versu@4.0.1)
+* [@versu/core](packages/core/CHANGELOG.md) - [5.0.1](https://github.com/versuhq/versu/compare/@versu/core@5.0.0...@versu/core@5.0.1)
+* [@versu/action](packages/action/CHANGELOG.md) - [5.0.2](https://github.com/versuhq/versu/compare/@versu/action@5.0.1...@versu/action@5.0.2)
+* [@versu/cli](packages/cli/CHANGELOG.md) - [5.0.1](https://github.com/versuhq/versu/compare/@versu/cli@5.0.0...@versu/cli@5.0.1)
+
+## 📝 Other Changes
+
+#### 📦 Chores
+
+* @versu/action 5.0.1 ([9754460](https://github.com/versuhq/versu/commit/9754460eb7e52173e7d37d0cc3e5a5d552630ed0)) (release)
+
+## 2026-11-30
+
+### 🚀 Module Releases
+
 * [versu](./CHANGELOG.md) - [4.0.0](https://github.com/versuhq/versu/compare/versu@3.5.2...versu@4.0.0)
 * [@versu/core](packages/core/CHANGELOG.md) - [5.0.0](https://github.com/versuhq/versu/compare/@versu/core@4.2.2...@versu/core@5.0.0)
 * [@versu/action](packages/action/CHANGELOG.md) - [5.0.0](https://github.com/versuhq/versu/compare/@versu/action@4.2.2...@versu/action@5.0.0)
