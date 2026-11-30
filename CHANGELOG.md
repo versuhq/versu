@@ -11,6 +11,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🚀 Module Releases
 
+- [versu](./CHANGELOG.md) - [3.5.1](https://github.com/versuhq/versu/compare/versu@3.5.0...versu@3.5.1)
+- [@versu/core](packages/core/CHANGELOG.md) - [4.2.1](https://github.com/versuhq/versu/compare/@versu/core@4.2.0...@versu/core@4.2.1)
+- [@versu/action](packages/action/CHANGELOG.md) - [4.2.1](https://github.com/versuhq/versu/compare/@versu/action@4.2.0...@versu/action@4.2.1)
+- [@versu/cli](packages/cli/CHANGELOG.md) - [4.2.1](https://github.com/versuhq/versu/compare/@versu/cli@4.2.0...@versu/cli@4.2.1)
+
+## 📝 Other Changes
+
+#### 🐛 Bug Fixes
+
+- Leave publishing to tag and release events ([f84ba82](https://github.com/versuhq/versu/commit/f84ba8277279f531a31c6b42b4cade3d36fe83fe)) (action)
+
+#### 🔁 CI
+
+- Publish on the release's tag pushes ([2374436](https://github.com/versuhq/versu/commit/2374436af5b3ccaf1b3f823f5ed08dd9ac93c91b))
+
+## 2026-11-30
+
+### 🚀 Module Releases
+
 - [versu](./CHANGELOG.md) - [3.5.0](https://github.com/versuhq/versu/compare/versu@3.4.0...versu@3.5.0)
 - [@versu/core](packages/core/CHANGELOG.md) - [4.2.0](https://github.com/versuhq/versu/compare/@versu/core@4.1.0...@versu/core@4.2.0)
 - [@versu/action](packages/action/CHANGELOG.md) - [4.2.0](https://github.com/versuhq/versu/compare/@versu/action@4.1.0...@versu/action@4.2.0)
