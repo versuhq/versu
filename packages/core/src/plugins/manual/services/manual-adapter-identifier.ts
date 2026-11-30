@@ -1,4 +1,8 @@
-import { exists, getProjectInformationPath, readRawProjectInformation } from "../../../index.js";
+import { exists } from "../../../utils/file.js";
+import {
+  getProjectInformationPath,
+  readRawProjectInformation,
+} from "../../../services/project-information.js";
 import { AdapterIdentifierFactory } from "../../../services/adapter-identifier-factory.js";
 import {
   type AdapterMetadata,
