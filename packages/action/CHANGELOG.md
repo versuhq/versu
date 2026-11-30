@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [5.0.1](https://github.com/versuhq/versu/compare/@versu/action@5.0.0...@versu/action@5.0.1) - 2026-11-30
+
+### 🤖 Build
+
+* Hide misplaced annotation warnings from dependencies ([ad138e6](https://github.com/versuhq/versu/commit/ad138e61e4c1ab0047d4679357471cc8f2ddab5e)) (action)
+
 ## [5.0.0](https://github.com/versuhq/versu/compare/@versu/action@4.2.2...@versu/action@5.0.0) - 2026-11-30
 
 ### ✨ Features
