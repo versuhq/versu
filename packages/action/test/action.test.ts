@@ -34,7 +34,20 @@ vi.mock('@actions/github', async (importOriginal) => ({
 const RESULT: ReleaseResult = {
   bumped: true,
   discoveredModules: [],
-  changedModules: [],
+  changedModules: [
+    {
+      id: ':',
+      name: 'widgets',
+      path: '.',
+      type: 'root',
+      from: '1.0.0',
+      to: '1.1.0',
+      bumpType: 'minor',
+      declaredVersion: true,
+      isRelease: true,
+      tagName: 'v1.1.0',
+    },
+  ],
   createdTags: [{ moduleId: ':', tag: 'v1.1.0' }],
   changelogPaths: [{ moduleId: ':', path: 'CHANGELOG.md' }],
   releaseNotesPaths: [],
@@ -128,7 +141,7 @@ describe('GitHub Action', () => {
     expect(outputs()).toEqual({
       bumped: 'true',
       'discovered-modules': '[]',
-      'changed-modules': '[]',
+      'changed-modules': JSON.stringify(RESULT.changedModules),
       'created-tags': JSON.stringify(RESULT.createdTags),
       'changelog-paths': JSON.stringify(RESULT.changelogPaths),
       'release-notes-paths': '[]',
@@ -158,7 +171,7 @@ describe('GitHub Action', () => {
       inputs = { 'create-releases': 'true', 'publish-workflow': 'publish.yml', 'github-token': 'token' };
     });
 
-    it('creates a release and dispatches the publish workflow for each created tag', async () => {
+    it('creates a release per created tag and dispatches the publish workflow once', async () => {
       await run();
 
       expect(github.getOctokit).toHaveBeenCalledWith('token');
@@ -175,14 +188,27 @@ describe('GitHub Action', () => {
         repo: 'widgets',
         workflow_id: 'publish.yml',
         ref: 'v1.1.0',
+        inputs: { modules: JSON.stringify([{ name: 'widgets', version: '1.1.0', tag: 'v1.1.0' }]) },
       });
       expect(outputs()['created-releases']).toBe(
         JSON.stringify([{ moduleId: ':', tag: 'v1.1.0', url: 'https://github.test/releases/v1.1.0' }]),
       );
       expect(outputs()['dispatched-workflows']).toBe(
-        JSON.stringify([{ moduleId: ':', tag: 'v1.1.0', workflow: 'publish.yml' }]),
+        JSON.stringify([
+          { workflow: 'publish.yml', ref: 'v1.1.0', modules: [{ name: 'widgets', version: '1.1.0', tag: 'v1.1.0' }] },
+        ]),
       );
       expect(core.setFailed).not.toHaveBeenCalled();
+    });
+
+    it('does not dispatch the publish workflow when every module is excluded from publishing', async () => {
+      inputs['exclude-from-publish'] = 'widgets';
+
+      await run();
+
+      expect(octokit.rest.repos.createRelease).toHaveBeenCalled();
+      expect(octokit.rest.actions.createWorkflowDispatch).not.toHaveBeenCalled();
+      expect(outputs()['dispatched-workflows']).toBe('[]');
     });
 
     it('does nothing in prepare mode, which creates no tags', async () => {

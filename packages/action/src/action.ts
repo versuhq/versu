@@ -122,6 +122,7 @@ export async function run(): Promise<void> {
       createReleases: parseBooleanInputWithDefault('create-releases', false),
       excludeFromRelease: parseListInput('exclude-from-release'),
       publishWorkflow: parseStringInput('publish-workflow'),
+      excludeFromPublish: parseListInput('exclude-from-publish'),
       dryRun,
     };
 

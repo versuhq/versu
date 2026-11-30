@@ -86,11 +86,15 @@ inputs:
     required: false
     default: 'false'
   exclude-from-release:
-    description: 'Module names that get no GitHub release, separated by commas or newlines. Their tags are still created and their publish workflow still dispatched'
+    description: 'Module names that get no GitHub release, separated by commas or newlines. Their tags are still created'
     required: false
     default: ''
   publish-workflow:
-    description: "Workflow file (e.g. dispatch-publish.yml) to dispatch once per created tag, at that tag's ref ('full' and 'finalize' modes). The workflow reads the tag from github.ref_name. Needs 'actions: write'"
+    description: "Workflow file (e.g. dispatch-publish.yml) to dispatch once per release, at its first created tag ('full' and 'finalize' modes). It gets the released modules to publish, dependencies first, as its 'modules' input (a JSON array of { name, version, tag }), which it must declare. Not dispatched when there is no module to publish. Needs 'actions: write'"
+    required: false
+    default: ''
+  exclude-from-publish:
+    description: "Module names left out of the publish workflow's 'modules' input, separated by commas or newlines"
     required: false
     default: ''
   github-token:
@@ -115,7 +119,7 @@ outputs:
   created-releases:
     description: 'JSON array of { moduleId, tag, url } of created GitHub releases (with create-releases)'
   dispatched-workflows:
-    description: 'JSON array of { moduleId, tag, workflow } of dispatched publish workflows (with publish-workflow)'
+    description: 'JSON array of { workflow, ref, modules } of the dispatched publish workflow, with at most one entry (with publish-workflow)'
 runs:
   using: 'node24'
   main: 'packages/action/dist/index.cjs'
