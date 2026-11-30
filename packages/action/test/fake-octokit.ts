@@ -9,9 +9,6 @@ export function fakeOctokit() {
           data: { html_url: `https://github.test/releases/${tag_name}` },
         })),
       },
-      actions: {
-        createWorkflowDispatch: vi.fn(async (_params: object) => ({})),
-      },
     },
   };
 }

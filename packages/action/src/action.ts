@@ -111,8 +111,8 @@ export async function run(): Promise<void> {
       core.setOutput('state-file', savedStateFile);
     }
 
-    // Prepare creates no tags, so releases and publish dispatches only
-    // follow the stages that tag: full and finalize.
+    // Prepare creates no tags, so GitHub releases only follow the stages
+    // that tag: full and finalize.
     if (mode === 'prepare') {
       return;
     }
@@ -121,29 +121,28 @@ export async function run(): Promise<void> {
       repoRoot,
       createReleases: parseBooleanInputWithDefault('create-releases', false),
       excludeFromRelease: parseListInput('exclude-from-release'),
-      publishWorkflow: parseStringInput('publish-workflow'),
-      excludeFromPublish: parseListInput('exclude-from-publish'),
       dryRun,
     };
 
     const token = parseRequiredStringInput(
       'github-token',
-      () => 'The github-token input is required to create releases or dispatch the publish workflow'
+      () => 'The github-token input is required to create GitHub releases'
     );
 
     const postReleaseRunner = new PostReleaseRunner(
       new GitHubClient(github.getOctokit(token), githubContext),
     );
 
-    const { createdReleases, dispatchedWorkflows, failures } =
-      await postReleaseRunner.run(result, postRelease);
+    const { createdReleases, failures } = await postReleaseRunner.run(
+      result,
+      postRelease,
+    );
 
     core.setOutput('created-releases', JSON.stringify(createdReleases));
-    core.setOutput('dispatched-workflows', JSON.stringify(dispatchedWorkflows));
 
     if (failures.length > 0) {
       throw new Error(
-        `The release was tagged and pushed, but ${failures.length} post-release step(s) failed:\n- ${failures.join('\n- ')}`,
+        `The release was tagged and pushed, but ${failures.length} GitHub release(s) failed:\n- ${failures.join('\n- ')}`,
       );
     }
   } catch (error) {

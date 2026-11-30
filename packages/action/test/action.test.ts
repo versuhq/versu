@@ -146,7 +146,6 @@ describe('GitHub Action', () => {
       'changelog-paths': JSON.stringify(RESULT.changelogPaths),
       'release-notes-paths': '[]',
       'created-releases': '[]',
-      'dispatched-workflows': '[]',
     });
   });
 
@@ -166,12 +165,12 @@ describe('GitHub Action', () => {
 
     expect(core.setFailed).toHaveBeenCalledWith('Action failed: push rejected');
   });
-  describe('releases and publish dispatches', () => {
+  describe('GitHub releases', () => {
     beforeEach(() => {
-      inputs = { 'create-releases': 'true', 'publish-workflow': 'publish.yml', 'github-token': 'token' };
+      inputs = { 'create-releases': 'true', 'github-token': 'token' };
     });
 
-    it('creates a release per created tag and dispatches the publish workflow once', async () => {
+    it('creates a release per created tag', async () => {
       await run();
 
       expect(github.getOctokit).toHaveBeenCalledWith('token');
@@ -183,32 +182,19 @@ describe('GitHub Action', () => {
         body: undefined,
         generate_release_notes: true,
       });
-      expect(octokit.rest.actions.createWorkflowDispatch).toHaveBeenCalledWith({
-        owner: 'acme',
-        repo: 'widgets',
-        workflow_id: 'publish.yml',
-        ref: 'v1.1.0',
-        inputs: { modules: JSON.stringify([{ name: 'widgets', version: '1.1.0', tag: 'v1.1.0' }]) },
-      });
       expect(outputs()['created-releases']).toBe(
         JSON.stringify([{ moduleId: ':', tag: 'v1.1.0', url: 'https://github.test/releases/v1.1.0' }]),
-      );
-      expect(outputs()['dispatched-workflows']).toBe(
-        JSON.stringify([
-          { workflow: 'publish.yml', ref: 'v1.1.0', modules: [{ name: 'widgets', version: '1.1.0', tag: 'v1.1.0' }] },
-        ]),
       );
       expect(core.setFailed).not.toHaveBeenCalled();
     });
 
-    it('does not dispatch the publish workflow when every module is excluded from publishing', async () => {
-      inputs['exclude-from-publish'] = 'widgets';
+    it('skips the modules listed in exclude-from-release', async () => {
+      inputs['exclude-from-release'] = 'widgets';
 
       await run();
 
-      expect(octokit.rest.repos.createRelease).toHaveBeenCalled();
-      expect(octokit.rest.actions.createWorkflowDispatch).not.toHaveBeenCalled();
-      expect(outputs()['dispatched-workflows']).toBe('[]');
+      expect(octokit.rest.repos.createRelease).not.toHaveBeenCalled();
+      expect(outputs()['created-releases']).toBe('[]');
     });
 
     it('does nothing in prepare mode, which creates no tags', async () => {
@@ -226,9 +212,7 @@ describe('GitHub Action', () => {
       await run();
 
       expect(octokit.rest.repos.createRelease).not.toHaveBeenCalled();
-      expect(octokit.rest.actions.createWorkflowDispatch).not.toHaveBeenCalled();
       expect(outputs()['created-releases']).toBe('[]');
-      expect(outputs()['dispatched-workflows']).toBe('[]');
       expect(core.setFailed).not.toHaveBeenCalled();
     });
 
@@ -238,7 +222,6 @@ describe('GitHub Action', () => {
       await run();
 
       expect(octokit.rest.repos.createRelease).not.toHaveBeenCalled();
-      expect(octokit.rest.actions.createWorkflowDispatch).not.toHaveBeenCalled();
       expect(outputs()['created-releases']).toBe('[]');
       expect(core.setFailed).not.toHaveBeenCalled();
     });
@@ -252,15 +235,14 @@ describe('GitHub Action', () => {
       expect(core.setFailed).toHaveBeenCalledWith(expect.stringMatching(/github-token input is required/));
     });
 
-    it('sets the outputs, then fails, when a step fails', async () => {
+    it('sets the outputs, then fails, when a release fails', async () => {
       octokit.rest.repos.createRelease.mockRejectedValue(new Error('already_exists'));
 
       await run();
 
-      expect(octokit.rest.actions.createWorkflowDispatch).toHaveBeenCalled();
       expect(outputs()['created-releases']).toBe('[]');
       expect(core.setFailed).toHaveBeenCalledWith(
-        expect.stringMatching(/1 post-release step\(s\) failed:\n- GitHub release for v1\.1\.0: already_exists/),
+        expect.stringMatching(/1 GitHub release\(s\) failed:\n- GitHub release for v1\.1\.0: already_exists/),
       );
     });
   });

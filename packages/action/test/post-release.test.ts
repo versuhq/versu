@@ -35,7 +35,6 @@ describe('post-release steps', () => {
     repoRoot: tmp,
     createReleases: true,
     excludeFromRelease: [],
-    excludeFromPublish: [],
     dryRun: false,
     ...overrides,
   });
@@ -114,83 +113,29 @@ describe('post-release steps', () => {
       { moduleId: ':app', tag: 'app@1.1.0', url: 'https://github.test/releases/app@1.1.0' },
     ]);
     expect(failures).toEqual([]);
-    expect(octokit.rest.actions.createWorkflowDispatch).not.toHaveBeenCalled();
   });
 
-  it('skips the release of an excluded module but still dispatches its publish workflow', async () => {
-    const { createdReleases, dispatchedWorkflows } = await run({
-      excludeFromRelease: ['@acme/app'],
-      publishWorkflow: 'publish.yml',
-    });
+  it('skips the release of an excluded module', async () => {
+    const { createdReleases } = await run({ excludeFromRelease: ['@acme/app'] });
 
     expect(createdReleases.map((release) => release.tag)).toEqual(['core@1.1.0']);
-    expect(dispatchedWorkflows).toEqual([
-      { workflow: 'publish.yml', ref: 'core@1.1.0', modules: [{ name: '@acme/core', version: '1.1.0', tag: 'core@1.1.0' }, { name: '@acme/app', version: '1.1.0', tag: 'app@1.1.0' }] },
-    ]);
+    expect(logs).toContain('Skipping GitHub release, module is excluded {"tag":"app@1.1.0","module":"@acme/app"}');
   });
 
-  it('dispatches the publish workflow once per release, at its first tag, with the modules in release order', async () => {
-    await run({ createReleases: false, publishWorkflow: 'publish.yml' });
+  it('does nothing when releases are off', async () => {
+    const { createdReleases, failures } = await run({ createReleases: false });
 
     expect(octokit.rest.repos.createRelease).not.toHaveBeenCalled();
-    expect(octokit.rest.actions.createWorkflowDispatch.mock.calls).toEqual([
-      [
-        {
-          owner: 'acme',
-          repo: 'widgets',
-          workflow_id: 'publish.yml',
-          ref: 'core@1.1.0',
-          inputs: { modules: JSON.stringify([{ name: '@acme/core', version: '1.1.0', tag: 'core@1.1.0' }, { name: '@acme/app', version: '1.1.0', tag: 'app@1.1.0' }]) },
-        },
-      ],
-    ]);
+    expect({ createdReleases, failures }).toEqual({ createdReleases: [], failures: [] });
   });
 
-  it('leaves the excluded modules out of publishing', async () => {
-    const { dispatchedWorkflows } = await run({
-      createReleases: false,
-      publishWorkflow: 'publish.yml',
-      excludeFromPublish: ['@acme/core'],
-    });
-
-    expect(dispatchedWorkflows).toEqual([{ workflow: 'publish.yml', ref: 'core@1.1.0', modules: [{ name: '@acme/app', version: '1.1.0', tag: 'app@1.1.0' }] }]);
-  });
-
-  it('does not dispatch the publish workflow when there is no module to publish', async () => {
-    const { dispatchedWorkflows, failures } = await run({
-      createReleases: false,
-      publishWorkflow: 'publish.yml',
-      excludeFromPublish: ['@acme/core', '@acme/app'],
-    });
-
-    expect(octokit.rest.actions.createWorkflowDispatch).not.toHaveBeenCalled();
-    expect({ dispatchedWorkflows, failures }).toEqual({ dispatchedWorkflows: [], failures: [] });
-  });
-
-  it('does nothing when releases and publishing are both off', async () => {
-    const { createdReleases, dispatchedWorkflows, failures } = await run({ createReleases: false });
-
-    expect(octokit.rest.repos.createRelease).not.toHaveBeenCalled();
-    expect(octokit.rest.actions.createWorkflowDispatch).not.toHaveBeenCalled();
-    expect({ createdReleases, dispatchedWorkflows, failures }).toEqual({
-      createdReleases: [],
-      dispatchedWorkflows: [],
-      failures: [],
-    });
-  });
-
-  it('records a failure and carries on with the remaining steps', async () => {
+  it('records a failure and carries on with the remaining releases', async () => {
     octokit.rest.repos.createRelease.mockRejectedValueOnce(new Error('already_exists'));
-    octokit.rest.actions.createWorkflowDispatch.mockRejectedValueOnce(new Error('not found'));
 
-    const { createdReleases, dispatchedWorkflows, failures } = await run({ publishWorkflow: 'publish.yml' });
+    const { createdReleases, failures } = await run();
 
-    expect(failures).toEqual([
-      'GitHub release for core@1.1.0: already_exists',
-      'Dispatching publish.yml at core@1.1.0: not found',
-    ]);
+    expect(failures).toEqual(['GitHub release for core@1.1.0: already_exists']);
     expect(createdReleases.map((release) => release.tag)).toEqual(['app@1.1.0']);
-    expect(dispatchedWorkflows).toEqual([]);
   });
 
   it('only logs in a dry run, going by the modules that would be tagged', async () => {
@@ -201,24 +146,13 @@ describe('post-release steps', () => {
       changedModules: [...result.changedModules, { ...change(':docs', '@acme/docs', 'docs@1.1.0'), declaredVersion: false }],
     };
 
-    const { createdReleases, dispatchedWorkflows, failures } = await run({
-      dryRun: true,
-      excludeFromRelease: ['@acme/app'],
-      publishWorkflow: 'publish.yml',
-    });
+    const { createdReleases, failures } = await run({ dryRun: true, excludeFromRelease: ['@acme/app'] });
 
     expect(octokit.rest.repos.createRelease).not.toHaveBeenCalled();
-    expect(octokit.rest.actions.createWorkflowDispatch).not.toHaveBeenCalled();
-    expect({ createdReleases, dispatchedWorkflows, failures }).toEqual({
-      createdReleases: [],
-      dispatchedWorkflows: [],
-      failures: [],
-    });
-
+    expect({ createdReleases, failures }).toEqual({ createdReleases: [], failures: [] });
     expect(logs).toEqual([
       'Would create GitHub release {"tag":"core@1.1.0"}',
       'Would skip GitHub release, module is excluded {"tag":"app@1.1.0","module":"@acme/app"}',
-      'Would dispatch publish workflow {"workflow":"publish.yml","ref":"core@1.1.0","modules":["@acme/core","@acme/app"]}',
     ]);
   });
 });

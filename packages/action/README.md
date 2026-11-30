@@ -52,12 +52,11 @@ jobs:
 
 ### GitHub Releases and Publishing
 
-The action can create a GitHub release for each tag it creates, and dispatch your publish workflow once per release:
+The action can create a GitHub release for each tag it creates:
 
 ```yaml
 permissions:
   contents: write # Push commits and tags, create releases
-  actions: write  # Dispatch the publish workflow
 
 # ...
 
@@ -67,23 +66,9 @@ permissions:
           create-releases: true
           # Optional - module names that get no GitHub release
           # exclude-from-release: my-internal-module
-          publish-workflow: publish.yml
-          # Optional - module names that are not published
-          # exclude-from-publish: my-internal-module
 ```
 
-Tags pushed with `GITHUB_TOKEN` don't trigger `on: push: tags` workflows, which is why publishing is dispatched. The publish workflow runs once per release, at its first tag (every tag of a release is on the same release commit). It gets the modules to publish, dependencies first, as its `modules` input, so it must declare it:
-
-```yaml
-on:
-  workflow_dispatch:
-    inputs:
-      modules:
-        description: "Modules to publish, dependencies first (JSON, set by Versu)"
-        required: true
-```
-
-`modules` is a JSON array of `{ name, version, tag }`. See [GitHub Releases and Publishing](https://versuhq.github.io/tools/github-action#github-releases-and-publishing).
+To publish, trigger your publish workflow from the tags or the releases (`on: push: tags` or `on: release`). Tags and releases created with the default `GITHUB_TOKEN` trigger no workflows, so give the release job a personal access token or a GitHub App token: on `actions/checkout` (`token:`) for the tag pushes, and as `github-token` for the releases. The action pushes tags one at a time, dependencies first, so each tag gets its own event. See [GitHub Releases and Publishing](https://versuhq.github.io/tools/github-action#github-releases-and-publishing).
 
 ### Adapter Auto-Detection
 
