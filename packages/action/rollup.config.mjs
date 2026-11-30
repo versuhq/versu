@@ -30,6 +30,16 @@ const config = {
     ) {
       return
     }
+    // Suppress misplaced pure-annotation warnings from node_modules: zod's
+    // source has comments that mention `@__PURE__` in prose, which Rollup
+    // reads as annotations it can't apply and removes. Dropping a comment
+    // doesn't change the bundle.
+    if (
+      warning.code === 'INVALID_ANNOTATION' &&
+      warning.id?.includes('node_modules')
+    ) {
+      return
+    }
     warn(warning)
   },
   plugins: [
