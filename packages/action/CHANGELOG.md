@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [6.0.0](https://github.com/versuhq/versu/compare/@versu/action@5.0.3...@versu/action@6.0.0) - 2026-12-02
+
+### ✨ Features
+
+* Add draft releases, release names and pre-release tagging ([6f52a10](https://github.com/versuhq/versu/commit/6f52a106479ee045c05a979fb9df7875c79ef156))
+
 ## [5.0.2](https://github.com/versuhq/versu/compare/@versu/action@5.0.1...@versu/action@5.0.2) - 2026-11-30
 
 ### 📝 Documentation

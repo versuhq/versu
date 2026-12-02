@@ -1,6 +1,6 @@
 {
   "name": "versu",
-  "version": "4.0.2",
+  "version": "5.0.0",
   "description": "Versu",
   "private": true,
   "workspaces": [

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## 2026-12-02
+
+### 🚀 Module Releases
+
+* [versu](./CHANGELOG.md) - [5.0.0](https://github.com/versuhq/versu/compare/versu@4.0.2...versu@5.0.0)
+* [@versu/core](packages/core/CHANGELOG.md) - [6.0.0](https://github.com/versuhq/versu/compare/@versu/core@5.0.2...@versu/core@6.0.0)
+* [@versu/action](packages/action/CHANGELOG.md) - [6.0.0](https://github.com/versuhq/versu/compare/@versu/action@5.0.3...@versu/action@6.0.0)
+* [@versu/cli](packages/cli/CHANGELOG.md) - [6.0.0](https://github.com/versuhq/versu/compare/@versu/cli@5.0.2...@versu/cli@6.0.0)
+
+## 📝 Other Changes
+
+#### ✨ Features
+
+* Add draft releases, release names and pre-release tagging ([6f52a10](https://github.com/versuhq/versu/commit/6f52a106479ee045c05a979fb9df7875c79ef156))
+
 ## 2026-11-30
 
 ### 🚀 Module Releases
