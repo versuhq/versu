@@ -6,6 +6,7 @@ import {
 import { ModuleChangeResult } from "./version-applier.js";
 import { Commit } from "conventional-commits-parser";
 import { ChangesConfig } from "../config/types.js";
+import type { ModuleCommitInfo } from "./commit-analyzer.js";
 
 export type ChangesRendererOptions = {
   render: boolean;
@@ -29,7 +30,7 @@ export class ChangesRenderer {
 
   async render(
     moduleResults: ModuleChangeResult[],
-    moduleCommits: Map<string, { commits: Commit[]; lastTag: string | null }>,
+    moduleCommits: Map<string, ModuleCommitInfo>,
   ): Promise<ChangesRendererResult[]> {
     if (!this.options.render) {
       logger.info("Rendering disabled, skipping");
@@ -55,11 +56,16 @@ export class ChangesRenderer {
 
     logger.info("Rendering changes");
 
+    const getCommitsForModule = async (moduleId: string) =>
+      changesOf(
+        moduleResults.find((result) => result.id === moduleId),
+        moduleCommits.get(moduleId),
+      );
+
     // Generate individual module changes
     const renderedPaths = await generateChangesForModules(
       moduleResults,
-      async (moduleId) =>
-        moduleCommits.get(moduleId) || { commits: [], lastTag: null },
+      getCommitsForModule,
       this.options.repoRoot,
       this.options.dryRun,
       this.options.filename,
@@ -78,8 +84,7 @@ export class ChangesRenderer {
       // Generate root changes
       const rootChangesPath = await generateRootChanges(
         moduleResults,
-        async (moduleId) =>
-          moduleCommits.get(moduleId) || { commits: [], lastTag: null },
+        getCommitsForModule,
         this.options.repoRoot,
         this.options.dryRun,
         this.options.filename,
@@ -100,4 +105,28 @@ export class ChangesRenderer {
 
     return renderedPaths;
   }
+}
+
+/**
+ * The commits a module's entry lists, and the tag its compare link starts
+ * from. A tagged pre-release lists what's new since the previous tagged
+ * pre-release (`v1.1.0-rc.0...v1.1.0-rc.1`), so its entries don't repeat
+ * each other. Anything else lists everything since the last stable release,
+ * so a stable release is complete for those who skipped its pre-releases.
+ */
+function changesOf(
+  result: ModuleChangeResult | undefined,
+  commitInfo: ModuleCommitInfo | undefined,
+): { commits: Commit[]; lastTag: string | null } {
+  if (!commitInfo) {
+    return { commits: [], lastTag: null };
+  }
+  const taggedPrerelease = result?.tagName !== undefined && !result.isRelease;
+  if (taggedPrerelease && commitInfo.sinceVersionTag) {
+    return {
+      commits: commitInfo.sinceVersionTag.commits,
+      lastTag: commitInfo.sinceVersionTag.tag,
+    };
+  }
+  return { commits: commitInfo.commits, lastTag: commitInfo.lastTag };
 }

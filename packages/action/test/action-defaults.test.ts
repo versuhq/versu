@@ -33,6 +33,7 @@ describe('action.yml defaults', () => {
     'release-notes-filename': DEFAULT_PREPARE_OPTIONS.releaseNotesFilename,
     'tag-version-prefix': DEFAULT_PREPARE_OPTIONS.tagVersionPrefix,
     'strip-module-prefix': DEFAULT_PREPARE_OPTIONS.stripModulePrefix,
+    'tag-prereleases': DEFAULT_PREPARE_OPTIONS.tagPrereleases,
     'push-changes': DEFAULT_FINALIZE_OPTIONS.pushChanges,
     'create-tags': DEFAULT_FINALIZE_OPTIONS.createTags,
     'commit-release-notes': DEFAULT_FINALIZE_OPTIONS.commitReleaseNotes,

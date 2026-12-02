@@ -26,8 +26,8 @@ const commits = [
 ];
 
 const moduleResults: ModuleChangeResult[] = [
-  { id: ":", name: "root", path: ".", type: "root", from: "1.0.0", to: "1.1.0", bumpType: "minor", declaredVersion: true, isRelease: true },
-  { id: ":core", name: "@acme/core", path: "packages/core", type: "module", from: "1.0.0", to: "2.0.0", bumpType: "major", declaredVersion: true, isRelease: true },
+  { id: ":", name: "root", path: ".", type: "root", from: "1.0.0", to: "1.1.0", bumpType: "minor", declaredVersion: true, isRelease: true, tagName: "root@v1.1.0" },
+  { id: ":core", name: "@acme/core", path: "packages/core", type: "module", from: "1.0.0", to: "2.0.0", bumpType: "major", declaredVersion: true, isRelease: true, tagName: "@acme/core@v2.0.0" },
   { id: ":cli", name: "@acme/cli", path: "packages/cli", type: "module", from: "1.0.0", to: "1.0.1-SNAPSHOT", bumpType: "prepatch", declaredVersion: true, isRelease: false },
   { id: ":docs", name: "docs", path: "docs", type: "module", from: "0.0.0", to: "0.0.0", bumpType: "none", declaredVersion: false, isRelease: false },
 ];
@@ -49,6 +49,7 @@ function context(overrides: Partial<ChangesTemplateContext> = {}) {
     provider: "github",
     date: "2026-11-30",
     moduleTagName: (name: string, version: string) => `${name}@v${version}`,
+    modulePreviousTags: { ":": "root@v1.0.0", ":core": "@acme/core@v1.0.0" },
     ...overrides,
   };
 }
@@ -112,6 +113,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     const ctx = context({ prepend: false, moduleResults });
     expect(await render(DEFAULT_CONFIG.changelog?.root, ctx)).toMatch(
       /^## 2026-11-30\n\n### 🚀 Module Releases\n\n\* \[root\]\(\.\/CHANGELOG\.md\) - \[1\.1\.0\]\(https:\/\/github\.com\/acme\/repo\/compare\/root@v1\.0\.0\.\.\.root@v1\.1\.0\)\n\* \[@acme\/core\]\(packages\/core\/CHANGELOG\.md\) - \[2\.0\.0\]\(.*\)\n\* \[@acme\/cli\]\(packages\/cli\/CHANGELOG\.md\) - Unreleased\n\n## 📝 Other Changes\n\n#### ✨ Features\n/,
+    );
+  });
+
+  it("lists a tagged pre-release with its version, and a first release linked to its release", async () => {
+    const results: ModuleChangeResult[] = [
+      { id: ":core", name: "@acme/core", path: "packages/core", type: "module", from: "1.0.0", to: "1.1.0-rc.0", bumpType: "preminor", declaredVersion: true, isRelease: false, tagName: "@acme/core@v1.1.0-rc.0" },
+      { id: ":new", name: "@acme/new", path: "packages/new", type: "module", from: "0.0.0", to: "0.1.0", bumpType: "minor", declaredVersion: true, isRelease: true, tagName: "@acme/new@v0.1.0" },
+    ];
+    const notes = await render(DEFAULT_CONFIG.changelog?.root, context({ prepend: false, moduleResults: results }));
+    expect(notes).toContain(
+      "* [@acme/core](packages/core/CHANGELOG.md) - [1.1.0-rc.0](https://github.com/acme/repo/compare/@acme/core@v1.0.0...@acme/core@v1.1.0-rc.0)\n" +
+        "* [@acme/new](packages/new/CHANGELOG.md) - [0.1.0](https://github.com/acme/repo/releases/tag/@acme/new@v0.1.0)\n",
     );
   });
 

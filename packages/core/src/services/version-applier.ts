@@ -3,12 +3,15 @@ import { VersionManager } from "./version-manager.js";
 import { formatSemVer, isReleaseVersion } from "../semver/index.js";
 import { ProcessedModuleChange } from "./version-bumper.js";
 import { getModuleTagName } from "../git/index.js";
+import { isSnapshotVersion } from "../utils/versioning.js";
 import { PrereleaseBumpType, StableBumpType } from "../semver/types.js";
 
 export type VersionApplierOptions = {
   dryRun: boolean;
   tagVersionPrefix: string;
   stripModulePrefix: boolean;
+  /** Tag pre-release versions too; `-SNAPSHOT` versions are never tagged. */
+  tagPrereleases: boolean;
 };
 
 export type ModuleChangeResult = {
@@ -61,6 +64,9 @@ export class VersionApplier {
     // Create and return result objects
     return processedModuleChanges.map((change) => {
       const isRelease = isReleaseVersion(change.toVersion);
+      const tagged =
+        isRelease ||
+        (this.options.tagPrereleases && !isSnapshotVersion(change.toVersion));
       return {
         id: change.module.id,
         name: change.module.name,
@@ -70,7 +76,7 @@ export class VersionApplier {
         to: change.toVersion,
         bumpType: change.bumpType,
         declaredVersion: change.module.declaredVersion,
-        tagName: isRelease
+        tagName: tagged
           ? getModuleTagName(
               change.module.name,
               change.toVersion,

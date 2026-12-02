@@ -33,6 +33,7 @@ describe('release options', () => {
       releaseNotesFilename: 'RELEASE.md',
       tagVersionPrefix: '',
       stripModulePrefix: false,
+      tagPrereleases: false,
     });
     expect(DEFAULT_FINALIZE_OPTIONS).toEqual({
       pushChanges: true,

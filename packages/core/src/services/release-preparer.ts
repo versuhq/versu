@@ -6,7 +6,7 @@ import {
   getProviderName,
   isWorkingDirectoryClean,
 } from "../git/index.js";
-import { CommitAnalyzer } from "./commit-analyzer.js";
+import { CommitAnalyzer, type ModuleCommitInfo } from "./commit-analyzer.js";
 import { VersionBumper, VersionBumperOptions } from "./version-bumper.js";
 import {
   VersionApplier,
@@ -15,7 +15,6 @@ import {
 } from "./version-applier.js";
 import { ChangesRenderer, ChangesRendererResult } from "./changes-renderer.js";
 import { Module } from "../adapters/project-information.js";
-import { Commit } from "conventional-commits-parser";
 import {
   RELEASE_STATE_SCHEMA_VERSION,
   ReleaseState,
@@ -29,7 +28,7 @@ import { logRunSummary } from "./run-summary.js";
 import { ResolvedPrepareOptions } from "./release-options.js";
 import { PreparedContent, preparedResultOf } from "./release-result.js";
 
-type ModuleCommits = Map<string, { commits: Commit[]; lastTag: string | null }>;
+type ModuleCommits = Map<string, ModuleCommitInfo>;
 
 /**
  * Prepares a release: computes the new versions and writes version files,
@@ -94,6 +93,7 @@ export class ReleasePreparer {
       fromRef: options.fromRef || "(no cutoff)",
       stripModulePrefix: options.stripModulePrefix,
       tagVersionPrefix: options.tagVersionPrefix,
+      tagPrereleases: options.tagPrereleases,
     });
   }
 
@@ -158,6 +158,7 @@ export class ReleasePreparer {
       options.tagVersionPrefix,
       options.stripModulePrefix,
       options.fromRef,
+      options.prereleaseMode,
     );
   }
 
@@ -208,6 +209,7 @@ export class ReleasePreparer {
       dryRun: options.dryRun,
       tagVersionPrefix: options.tagVersionPrefix,
       stripModulePrefix: options.stripModulePrefix,
+      tagPrereleases: options.tagPrereleases,
     };
 
     const versionApplier = new VersionApplier(
@@ -358,6 +360,8 @@ export class ReleasePreparer {
   ): Promise<PreparedRelease> {
     const project = await this.projectLoader.load(givenOptions.adapter);
 
+    assertSnapshotWithoutBuildMetadata(givenOptions, project);
+
     // From here on, `options` also carries the detected provider.
     const options = await this.setUpRendering(givenOptions);
 
@@ -414,5 +418,27 @@ export class ReleasePreparer {
     }
 
     return this.createPreparedRelease(project, state, stateFile);
+  }
+}
+
+/**
+ * Rejects `appendSnapshot` together with `addBuildMetadata` when the adapter
+ * supports snapshots. A snapshot is "the latest build of this version", which
+ * Maven and Gradle already stamp per build when publishing. Build metadata
+ * would make every commit its own snapshot line (`1.1.0+abc1234-SNAPSHOT`),
+ * which no `1.1.0-SNAPSHOT` dependency picks up.
+ */
+function assertSnapshotWithoutBuildMetadata(
+  options: ResolvedPrepareOptions,
+  project: LoadedProject,
+): void {
+  if (
+    options.appendSnapshot &&
+    options.addBuildMetadata &&
+    project.adapter.capabilities.supportsSnapshots
+  ) {
+    throw new Error(
+      "append-snapshot and add-build-metadata can't be combined. Snapshot versions are already unique per build when published",
+    );
   }
 }

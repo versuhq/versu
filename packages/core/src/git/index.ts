@@ -9,6 +9,7 @@ import { logger } from "../utils/logger.js";
 import { execa, ExecaError } from "execa";
 import { type Module } from "../index.js";
 import type { GitOptions, GitTag } from "./types.js";
+import { isReleaseVersion, isValidVersionString } from "../semver/index.js";
 
 /**
  * Shared CommitParser instance for parsing conventional commits.
@@ -91,6 +92,18 @@ export async function getCommitsSinceLastTag(
 
 const GIT_LOG_SPLIT_DELIMITER = "---COMMIT-END---";
 
+/**
+ * The trailer Versu adds to its release commits, one line per released
+ * module (`Versu-Release: lib 1.1.0`). Commits carrying it, with a release
+ * subject, are left out when collecting commits. They only record versions
+ * Versu already released, so they're no change to release, and they'd
+ * otherwise count as a `chore`.
+ */
+export const RELEASE_COMMIT_TRAILER = "Versu-Release";
+
+/** How the subject of every Versu release commit starts. */
+export const RELEASE_COMMIT_SUBJECT_PREFIX = "chore(release):";
+
 const BREAKING_CHANGE_NOTE_TITLE = "BREAKING CHANGE";
 
 const GIT_LOG_FORMAT = [
@@ -112,6 +125,8 @@ const GIT_LOG_FORMAT = [
   "%ce", // committer email
   "-committerShortDate-", // delimiter for commit short date
   "%cs", // commit short date (ISO 8601 format)
+  "-versuRelease-", // delimiter for Versu's release commit trailer
+  `%(trailers:key=${RELEASE_COMMIT_TRAILER},valueonly,separator=%x2C)`, // its values, comma-separated, empty on other commits
   GIT_LOG_SPLIT_DELIMITER, // delimiter for end of commit
 ];
 
@@ -122,6 +137,8 @@ const GIT_LOG_FORMAT = [
  * @param pathFilter - Optional path to filter commits (use '.' for root)
  * @param options - Git operation options
  * @param excludePaths - Paths to exclude using ':(exclude)path' syntax
+ * @param strict - Throw when git fails, instead of logging a warning and
+ * returning no commits, for callers that read "no commits" as "no changes"
  * @returns Promise resolving to array of parsed commits (oldest to newest)
  */
 export async function getCommitsInRange(
@@ -129,6 +146,7 @@ export async function getCommitsInRange(
   pathFilter?: string,
   options: GitOptions = {},
   excludePaths: string[] = [],
+  strict = false,
 ): Promise<Commit[]> {
   // Resolve working directory, defaulting to current directory
   const cwd = options.cwd || process.cwd();
@@ -171,9 +189,13 @@ export async function getCommitsInRange(
     // Silent mode prevents output pollution in GitHub Actions
     const { stdout } = await execa("git", args, { cwd });
 
-    // Parse the formatted output into Commit objects
-    return parseGitLog(stdout);
+    // Parse the formatted output into Commit objects, without Versu's own
+    // release commits
+    return parseGitLog(stdout).filter((commit) => !isReleaseCommit(commit));
   } catch (error) {
+    if (strict) {
+      throw new Error(`Failed to get git commits in range ${range}: ${error}`);
+    }
     // Non-throwing error handling: log warning and return empty array
     // This allows the system to continue even if git operations fail
     logger.warning("Failed to get git commits", { error });
@@ -217,6 +239,19 @@ function parseGitLog(output: string): Commit[] {
   }
 
   return commits;
+}
+
+/**
+ * Whether a commit is one of Versu's release commits: it has the trailer and
+ * a release subject. The trailer alone isn't enough. Squash-merging a branch
+ * with a release commit copies that commit's message, trailer included, into
+ * the squash commit, which carries real changes.
+ */
+function isReleaseCommit(commit: Commit): boolean {
+  return (
+    Boolean(commit.versuRelease?.trim()) &&
+    Boolean(commit.header?.startsWith(RELEASE_COMMIT_SUBJECT_PREFIX))
+  );
 }
 
 export function isBreakingCommit(commit: Commit): boolean {
@@ -275,7 +310,13 @@ export async function isCommitBefore(
  * The lastTag is the most recent tag that matches the regex and is before the
  * fromRef (if provided). If no matching tags exist, lastTag will be null.
  *
- * @param tagRegex - Regular expression to match module tags
+ * Tags of pre-release versions (`v1.2.0-rc.1`) are never the lastTag, so the
+ * last stable release stays the baseline. Git's version sort puts
+ * `v1.2.0-rc.1` after `v1.2.0`, and a pre-release's commits are released
+ * again in the stable version that follows it. They still count for hasTags.
+ *
+ * @param tagRegex - Regular expression to match module tags, whose last
+ * capture group is the version
  * @param fromRef - Optional Git reference to start analysis from (i.e. the cutoff point for commits to include)
  * @param options - Git operation options
  * @returns Object containing a boolean indicating if tags exist and the most recent tag name or null if no tags exist
@@ -299,16 +340,23 @@ async function getLastTagMatchingRegex(
 
   const trimmedStdout = stdout.trim();
 
-  // If we found module-specific tags, return the first (most recent)
-  const tags = trimmedStdout
+  // Tags matching the module tag regex, pre-releases included
+  const matchingTags = trimmedStdout
     .split("\n")
     .filter(Boolean)
-    .filter((tag) => {
-      // filter tags matching the module tag regex
-      return tagRegex.test(tag);
+    .flatMap((tag) => {
+      const match = tagRegex.exec(tag);
+      return match ? [{ tag, version: match.at(-1) }] : [];
     });
 
-  const hasTags = tags.length > 0;
+  // Pre-release tags still count as the module's own tags, so a module
+  // released only as pre-releases doesn't fall back to another module's tag.
+  const hasTags = matchingTags.length > 0;
+
+  // Only stable tags can be the baseline. Return the first (most recent).
+  const tags = matchingTags
+    .filter(({ version }) => !isPrereleaseTagVersion(version))
+    .map(({ tag }) => tag);
 
   if (!fromRef) {
     return { hasTags, lastTag: tags[0] || null };
@@ -322,6 +370,18 @@ async function getLastTagMatchingRegex(
   }
 
   return { hasTags, lastTag: null };
+}
+
+/**
+ * Whether a tag's version is a pre-release (`1.2.0-rc.1`). Versions that aren't
+ * semver count as releases, so such tags are still found as before.
+ */
+function isPrereleaseTagVersion(version: string | undefined): boolean {
+  return (
+    version !== undefined &&
+    isValidVersionString(version) &&
+    !isReleaseVersion(version)
+  );
 }
 
 /**
@@ -375,6 +435,35 @@ export async function getLastTagForModule(
       `Failed to get last tag for module ${projectInfo.name}: ${error}`,
     );
   }
+}
+
+/**
+ * Finds the tag of a version, with or without build metadata: for
+ * `core@1.1.0-rc.0`, that tag itself or one like `core@1.1.0-rc.0+abc1234`.
+ * Tags carry the build metadata of the run that created them, which later
+ * runs change, so the version alone identifies the tag.
+ * @param versionTag - The tag name without build metadata (e.g., 'core@1.1.0-rc.0')
+ * @param options - Git operation options
+ * @returns Promise resolving to the most recently created matching tag, or null
+ */
+export async function findVersionTag(
+  versionTag: string,
+  options: GitOptions = {},
+): Promise<string | null> {
+  const cwd = options.cwd || process.cwd();
+  // `git tag --list` takes glob patterns. Tag names can't contain glob
+  // characters (`*`, `?`, `[`), so the tag name matches only itself.
+  const { stdout } = await execa(
+    "git",
+    ["tag", "--list", "--sort=-creatordate", versionTag, `${versionTag}+*`],
+    { cwd },
+  );
+  return (
+    stdout
+      .split("\n")
+      .map((tag) => tag.trim())
+      .find(Boolean) ?? null
+  );
 }
 
 /**

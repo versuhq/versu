@@ -23,10 +23,10 @@ function bumper(affects: Record<string, string[]>): VersionBumper {
   );
 
   return new VersionBumper(new MapModuleRegistry({ moduleIds: [...modules.keys()], modules, rootModule: ':' }), {
-    prereleaseMode: false,
-    bumpUnchanged: false,
     // Processes every module without any commits, so only the order matters
-    addBuildMetadata: true,
+    prereleaseMode: true,
+    bumpUnchanged: true,
+    addBuildMetadata: false,
     appendSnapshot: false,
     adapter: { id: 'test', capabilities: { supportsSnapshots: false } },
     timestampVersions: false,

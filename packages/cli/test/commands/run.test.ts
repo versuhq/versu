@@ -104,6 +104,14 @@ describe("run subcommands", () => {
     expect(git(repo, "show", "--name-only", "--format=", "HEAD").split("\n")).toContain("generated.txt");
   });
 
+  it("tags a pre-release with --tag-prereleases", async () => {
+    const repo = createRepo(tmp);
+
+    await config.runCommand("run", [repo, ...NAMING, "--prerelease-mode", "--prerelease-id", "rc", "--tag-prereleases"]);
+
+    expect(git(repo, "tag", "--list").split("\n")).toEqual(["v1.0.0", "v1.1.0-rc.0"]);
+  });
+
   it("plain run releases in one go, like run full", async () => {
     const repo = createRepo(tmp);
 

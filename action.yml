@@ -26,7 +26,7 @@ inputs:
     required: false
     default: 'false'
   add-build-metadata:
-    description: 'Add build metadata with short SHA to all versions'
+    description: 'Add build metadata with short SHA to the versions that change'
     required: false
     default: 'false'
   timestamp-versions:
@@ -34,7 +34,7 @@ inputs:
     required: false
     default: 'false'
   append-snapshot:
-    description: 'Add -SNAPSHOT suffix to all versions if supported by adapter'
+    description: "Add -SNAPSHOT suffix to all versions if supported by adapter. Can't be combined with add-build-metadata in that case"
     required: false
     default: 'false'
   create-tags:
@@ -81,6 +81,10 @@ inputs:
     description: "Prefix to add on tag versions (e.g., 'v', default: empty)"
     required: false
     default: ''
+  tag-prereleases:
+    description: "Tag pre-release versions too (e.g., 1.2.0-rc.1). -SNAPSHOT versions are never tagged"
+    required: false
+    default: 'false'
   create-releases:
     description: "Create a GitHub release for each created tag ('full' and 'finalize' modes), with the module's release notes as the body, or GitHub's generated notes when there are none. Needs 'contents: write'"
     required: false
@@ -89,6 +93,14 @@ inputs:
     description: 'Module names that get no GitHub release, separated by commas or newlines. Their tags are still created'
     required: false
     default: ''
+  draft-releases:
+    description: "Create the GitHub releases as drafts, for a later job to publish (for example once it has uploaded the release's assets). The 'created-releases' output gives each draft's id"
+    required: false
+    default: 'false'
+  release-name:
+    description: "Title of each GitHub release: a template with the placeholders {tag}, {version} and {module} (the module's name), e.g. 'Acme {version}'"
+    required: false
+    default: '{tag}'
   github-token:
     description: "Token used to create GitHub releases. Releases created with the default token trigger no workflows; use a personal access token or a GitHub App token to trigger 'release' events"
     required: false
@@ -109,7 +121,7 @@ outputs:
   release-notes-paths:
     description: 'JSON array of { moduleId, path } of generated release notes files'
   created-releases:
-    description: 'JSON array of { moduleId, tag, url } of created GitHub releases (with create-releases)'
+    description: "JSON array of { moduleId, tag, id, url, draft } of created GitHub releases (with create-releases). A draft's url only works until the draft is published. Its id and tag stay the same"
 runs:
   using: 'node24'
   main: 'packages/action/dist/index.cjs'

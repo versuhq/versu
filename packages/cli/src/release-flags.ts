@@ -68,7 +68,8 @@ export const prepareFlags = {
     default: DEFAULT_PREPARE_OPTIONS.bumpUnchanged,
   }),
   "add-build-metadata": Flags.boolean({
-    description: "Add build metadata with short SHA to all versions",
+    description:
+      "Add build metadata with short SHA to the versions that change",
     default: DEFAULT_PREPARE_OPTIONS.addBuildMetadata,
   }),
   "timestamp-versions": Flags.boolean({
@@ -107,6 +108,11 @@ export const prepareFlags = {
     description:
       "Strip module name from tag, when the project has a single module",
     default: DEFAULT_PREPARE_OPTIONS.stripModulePrefix,
+  }),
+  "tag-prereleases": Flags.boolean({
+    description:
+      "Tag pre-release versions too (e.g., 1.2.0-rc.1). -SNAPSHOT versions are never tagged",
+    default: DEFAULT_PREPARE_OPTIONS.tagPrereleases,
   }),
 };
 
@@ -156,6 +162,7 @@ export function toPrepareOptions(
     releaseNotesFilename: flags["release-notes-filename"],
     tagVersionPrefix: flags["tag-version-prefix"],
     stripModulePrefix: flags["strip-module-prefix"],
+    tagPrereleases: flags["tag-prereleases"],
   };
 }
 

@@ -103,8 +103,9 @@ const releaseStateSchema = z.object({
 
 /**
  * Settings from `prepare` that `finalize` still needs. Tag names aren't among
- * them: prepare stores each changed module's tag name (`tagName`, set only for
- * release versions), so finalize tags exactly what the changelogs link to.
+ * them, because prepare stores each changed module's tag name in `tagName`,
+ * set only for versions to be tagged. So finalize tags exactly what the
+ * changelogs link to.
  */
 export type ReleaseSettings = Readonly<z.output<typeof releaseSettingsSchema>>;
 

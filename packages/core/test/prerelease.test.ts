@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseSemVer, addBuildMetadata, generateTimestampPrereleaseId } from '../src/semver/index.js';
+import * as semver from 'semver';
+import { parseSemVer, addBuildMetadata, bumpSemVer, compareSemVer, generateTimestampPrereleaseId } from '../src/semver/index.js';
 import { applySnapshotSuffix, isSnapshotVersion } from '../src/utils/versioning.js';
 
 describe('Build Metadata Support', () => {
@@ -47,19 +48,38 @@ describe('Timestamp-based Prerelease IDs', () => {
     it('should handle different base IDs', () => {
       const testDate = new Date('2025-12-25T09:15:30Z');
       const result = generateTimestampPrereleaseId('beta', testDate);
-      expect(result).toBe('beta.20251225.0915');
+      expect(result).toBe('beta.20251225.915');
     });
 
     it('should handle alpha base ID', () => {
       const testDate = new Date('2025-01-01T00:00:00Z');
       const result = generateTimestampPrereleaseId('alpha', testDate);
-      expect(result).toBe('alpha.20250101.0000');
+      expect(result).toBe('alpha.20250101.0');
     });
 
-    it('should pad single digits correctly', () => {
+    it('pads the date but not the time, which semver forbids leading zeros in', () => {
       const testDate = new Date('2025-03-05T07:08:00Z');
       const result = generateTimestampPrereleaseId('rc', testDate);
-      expect(result).toBe('rc.20250305.0708');
+      expect(result).toBe('rc.20250305.708');
+    });
+
+    it('gives valid versions that sort chronologically, at any time of day', () => {
+      const times = ['00:00', '00:05', '07:08', '09:59', '10:00', '15:30', '23:59'];
+      const versions = times.map((time) =>
+        bumpSemVer(
+          parseSemVer('1.0.0'),
+          'preminor',
+          generateTimestampPrereleaseId('alpha', new Date(`2025-03-05T${time}:00Z`)),
+        ),
+      );
+
+      for (const version of versions) {
+        expect(semver.valid(version.raw), version.raw).not.toBeNull();
+      }
+      expect([...versions].sort(compareSemVer).map((version) => version.raw)).toEqual(
+        versions.map((version) => version.raw),
+      );
+      expect(versions.at(-1)!.raw).toBe('1.1.0-alpha.20250305.2359.0');
     });
 
     it('should handle end of year', () => {
@@ -72,7 +92,7 @@ describe('Timestamp-based Prerelease IDs', () => {
       const result = generateTimestampPrereleaseId('alpha');
       
       // Just check that it has the right format
-      expect(result).toMatch(/^alpha\.\d{8}\.\d{4}$/);
+      expect(result).toMatch(/^alpha\.\d{8}\.(0|[1-9]\d{0,3})$/);
       
       // Extract and validate the timestamp is reasonable
       const parts = result.split('.');
@@ -82,8 +102,8 @@ describe('Timestamp-based Prerelease IDs', () => {
       const year = parseInt(dateStr.substring(0, 4));
       const month = parseInt(dateStr.substring(4, 6));
       const day = parseInt(dateStr.substring(6, 8));
-      const hour = parseInt(timeStr.substring(0, 2));
-      const minute = parseInt(timeStr.substring(2, 4));
+      const hour = Math.floor(parseInt(timeStr) / 100);
+      const minute = parseInt(timeStr) % 100;
       
       expect(year).toBeGreaterThanOrEqual(2025);
       expect(month).toBeGreaterThanOrEqual(1);

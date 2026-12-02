@@ -84,6 +84,42 @@ describe('SemVer Utilities', () => {
       const bumped = bumpSemVer(version, 'none');
       expect(bumped).toBe(version);
     });
+
+    describe('from a pre-release', () => {
+      it.each([
+        // Already on the way to the bump's target: only the counter moves
+        ['1.1.0-rc.0', 'preminor', 'rc', '1.1.0-rc.1'],
+        ['1.1.0-rc.0', 'prepatch', 'rc', '1.1.0-rc.1'],
+        ['1.1.1-rc.3', 'prepatch', 'rc', '1.1.1-rc.4'],
+        ['2.0.0-rc.0', 'premajor', 'rc', '2.0.0-rc.1'],
+        ['2.0.0-rc.0', 'preminor', 'rc', '2.0.0-rc.1'],
+        // A new identifier starts its own counter
+        ['1.1.0-beta.3', 'preminor', 'rc', '1.1.0-rc.0'],
+        // The bump outgrows the pre-release: the core version moves
+        ['1.1.0-rc.2', 'premajor', 'rc', '2.0.0-rc.0'],
+        ['1.1.1-rc.0', 'preminor', 'rc', '1.2.0-rc.0'],
+        ['1.1.1-rc.0', 'premajor', 'rc', '2.0.0-rc.0'],
+        // Build metadata doesn't get in the way
+        ['1.1.0-rc.0+abc1234', 'preminor', 'rc', '1.1.0-rc.1'],
+        // Other bumps keep semver's behavior
+        ['1.1.0-rc.0', 'prerelease', 'rc', '1.1.0-rc.1'],
+        ['1.1.0-rc.0', 'minor', undefined, '1.1.0'],
+        ['1.1.1-rc.0', 'minor', undefined, '1.2.0'],
+      ] as const)('%s + %s (%s) gives %s', (from, bumpType, id, expected) => {
+        expect(bumpSemVer(parseSemVer(from), bumpType, id).raw).toBe(expected);
+      });
+
+      it('refuses a bump that would give a lower version', () => {
+        expect(() => bumpSemVer(parseSemVer('1.1.0-rc.0'), 'preminor', 'beta')).toThrow(
+          'Bumping 1.1.0-rc.0 would give 1.1.0-beta.0, a lower version',
+        );
+        expect(() => bumpSemVer(parseSemVer('1.1.0-beta.0'), 'prerelease', 'alpha')).toThrow(/a lower version/);
+      });
+
+      it('still bumps the core version of a stable version', () => {
+        expect(bumpSemVer(parseSemVer('1.0.0'), 'preminor', 'rc').raw).toBe('1.1.0-rc.0');
+      });
+    });
   });
 
   describe('compareSemVer', () => {

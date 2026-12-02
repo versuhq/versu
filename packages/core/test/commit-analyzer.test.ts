@@ -9,6 +9,9 @@ import { Commit } from 'conventional-commits-parser';
 // Mock the git module
 vi.mock('../src/git/index.js', () => ({
   getCommitsSinceLastTag: vi.fn(),
+  getCommitsInRange: vi.fn(),
+  getModuleTagName: vi.fn((name: string, version: string) => `${name}@${version}`),
+  findVersionTag: vi.fn(),
 }));
 
 describe('CommitAnalyzer - Child Module Exclusion', () => {
@@ -289,5 +292,69 @@ describe('CommitAnalyzer - Child Module Exclusion', () => {
       expect(result.get(':utils')).toEqual({commits: utilsCommits, lastTag: null});
       expect(result.get(':services')).toEqual({commits: servicesCommits, lastTag: null});
     });
+  });
+});
+
+describe('CommitAnalyzer - commits since a tagged pre-release', () => {
+  const fix = { hash: 'abc123', type: 'fix', subject: 'fix a bug' } as unknown as Commit;
+
+  function analyzer(): CommitAnalyzer {
+    const modules = new Map<string, Module>([
+      [':core', {
+        id: ':core',
+        name: 'core',
+        path: './core',
+        type: 'module',
+        affectedModules: new Set(),
+        // A later run's build metadata, not the one the tag was created with
+        version: parseSemVer('1.1.0-rc.0+def5678'),
+        declaredVersion: true,
+      }],
+    ]);
+    return new CommitAnalyzer(new MapModuleRegistry({ moduleIds: [':core'], modules, rootModule: ':' }), '/repo');
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(gitIndex.getCommitsSinceLastTag).mockResolvedValue({ commits: [fix], lastTag: 'core@1.0.0' });
+    vi.mocked(gitIndex.findVersionTag).mockResolvedValue('core@1.1.0-rc.0+abc1234');
+    vi.mocked(gitIndex.getCommitsInRange).mockResolvedValue([fix]);
+  });
+
+  it('reads them in pre-release mode, from the version\'s tag whatever its build metadata', async () => {
+    const result = await analyzer().analyzeCommitsSinceLastRelease('', false, undefined, true);
+
+    expect(result.get(':core')?.sinceVersionTag).toEqual({ tag: 'core@1.1.0-rc.0+abc1234', commits: [fix] });
+    expect(gitIndex.findVersionTag).toHaveBeenCalledWith('core@1.1.0-rc.0', { cwd: '/repo' });
+    // Strict, so a git error fails instead of reading as "no changes"
+    expect(gitIndex.getCommitsInRange).toHaveBeenCalledWith(
+      'core@1.1.0-rc.0+abc1234..HEAD',
+      './core',
+      { cwd: '/repo' },
+      [],
+      true,
+    );
+  });
+
+  it('skips them outside pre-release mode', async () => {
+    const result = await analyzer().analyzeCommitsSinceLastRelease('', false);
+
+    expect(result.get(':core')).toEqual({ commits: [fix], lastTag: 'core@1.0.0' });
+    expect(gitIndex.findVersionTag).not.toHaveBeenCalled();
+  });
+
+  it('leaves them out when the pre-release has no tag', async () => {
+    vi.mocked(gitIndex.findVersionTag).mockResolvedValue(null);
+
+    const result = await analyzer().analyzeCommitsSinceLastRelease('', false, undefined, true);
+
+    expect(result.get(':core')).not.toHaveProperty('sinceVersionTag');
+    expect(gitIndex.getCommitsInRange).not.toHaveBeenCalled();
+  });
+
+  it('fails when they can\'t be read', async () => {
+    vi.mocked(gitIndex.getCommitsInRange).mockRejectedValue(new Error('git log failed'));
+
+    await expect(analyzer().analyzeCommitsSinceLastRelease('', false, undefined, true)).rejects.toThrow('git log failed');
   });
 });

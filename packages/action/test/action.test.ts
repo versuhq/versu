@@ -97,13 +97,13 @@ describe('GitHub Action', () => {
   });
 
   it('passes only prepare inputs in prepare mode, and reports the state file', async () => {
-    inputs = { mode: 'prepare', 'state-file': 'state.json', 'prerelease-mode': 'true', 'push-changes': 'false' };
+    inputs = { mode: 'prepare', 'state-file': 'state.json', 'prerelease-mode': 'true', 'tag-prereleases': 'true', 'push-changes': 'false' };
     vi.mocked(runReleaseStage).mockResolvedValue({ result: RESULT, stateFile: '/repo/state.json' });
 
     await run();
 
     const options = stageOptions();
-    expect(options).toMatchObject({ mode: 'prepare', stateFile: 'state.json', prereleaseMode: true });
+    expect(options).toMatchObject({ mode: 'prepare', stateFile: 'state.json', prereleaseMode: true, tagPrereleases: true });
     for (const finalizeOnly of ['pushChanges', 'createTags', 'commitReleaseNotes', 'sequentialTagPush']) {
       expect(options).not.toHaveProperty(finalizeOnly);
     }
@@ -117,7 +117,7 @@ describe('GitHub Action', () => {
 
     const options = stageOptions();
     expect(options).toMatchObject({ mode: 'finalize', stateFile: 'state.json', createTags: false, sequentialTagPush: true });
-    for (const prepareOnly of ['tagVersionPrefix', 'adapter', 'provider', 'prereleaseMode', 'generateChangelog']) {
+    for (const prepareOnly of ['tagVersionPrefix', 'adapter', 'provider', 'prereleaseMode', 'tagPrereleases', 'generateChangelog']) {
       expect(options).not.toHaveProperty(prepareOnly);
     }
     expect(outputs()).not.toHaveProperty('state-file');
@@ -147,6 +147,15 @@ describe('GitHub Action', () => {
       'release-notes-paths': '[]',
       'created-releases': '[]',
     });
+  });
+
+  it('ignores release-name when create-releases is off', async () => {
+    inputs = { 'release-name': 'Widgets {verison}' };
+
+    await run();
+
+    expect(runReleaseStage).toHaveBeenCalledTimes(1);
+    expect(core.setFailed).not.toHaveBeenCalled();
   });
 
   it('fails without releasing on an unknown mode', async () => {
@@ -181,10 +190,46 @@ describe('GitHub Action', () => {
         name: 'v1.1.0',
         body: undefined,
         generate_release_notes: true,
+        draft: false,
+        prerelease: false,
       });
       expect(outputs()['created-releases']).toBe(
-        JSON.stringify([{ moduleId: ':', tag: 'v1.1.0', url: 'https://github.test/releases/v1.1.0' }]),
+        JSON.stringify([{ moduleId: ':', tag: 'v1.1.0', id: 1, url: 'https://github.test/releases/v1.1.0', draft: false }]),
       );
+      expect(core.setFailed).not.toHaveBeenCalled();
+    });
+
+    it('creates drafts titled from release-name', async () => {
+      inputs['draft-releases'] = 'true';
+      inputs['release-name'] = 'Widgets {version}';
+
+      await run();
+
+      expect(octokit.rest.repos.createRelease).toHaveBeenCalledWith(
+        expect.objectContaining({ tag_name: 'v1.1.0', name: 'Widgets 1.1.0', draft: true }),
+      );
+      expect(JSON.parse(outputs()['created-releases'] as string)).toEqual([
+        { moduleId: ':', tag: 'v1.1.0', id: 1, url: 'https://github.test/releases/v1.1.0', draft: true },
+      ]);
+      expect(core.setFailed).not.toHaveBeenCalled();
+    });
+
+    it('fails before releasing on an unknown release-name placeholder', async () => {
+      inputs['release-name'] = 'Widgets {verison}';
+
+      await run();
+
+      expect(runReleaseStage).not.toHaveBeenCalled();
+      expect(core.setFailed).toHaveBeenCalledWith(expect.stringMatching(/Unknown placeholder\(s\) in release-name: \{verison\}/));
+    });
+
+    it('ignores release-name in prepare mode', async () => {
+      inputs.mode = 'prepare';
+      inputs['release-name'] = 'Widgets {verison}';
+
+      await run();
+
+      expect(runReleaseStage).toHaveBeenCalledTimes(1);
       expect(core.setFailed).not.toHaveBeenCalled();
     });
 

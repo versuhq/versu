@@ -26,6 +26,7 @@ import {
   PostReleaseOptions,
   GitHubClient,
   PostReleaseRunner,
+  validateReleaseName,
 } from './github/post-release.js';
 
 /**
@@ -76,6 +77,7 @@ export async function run(): Promise<void> {
       // Empty means "no prefix", which is also the default
       tagVersionPrefix: parseStringInputWithDefault('tag-version-prefix', ''),
       stripModulePrefix: parseBooleanInput('strip-module-prefix'),
+      tagPrereleases: parseBooleanInput('tag-prereleases'),
     };
 
     const finalizeInputs: Omit<FinalizeOptions, 'dryRun'> = {
@@ -86,6 +88,12 @@ export async function run(): Promise<void> {
       // to avoid issues with large repositories or CI environments
       sequentialTagPush: true,
     };
+
+    // GitHub releases only follow the stages that tag, full and finalize.
+    // Their inputs are read before the release, so a bad release-name fails
+    // the run before anything is pushed.
+    const postRelease: PostReleaseOptions | undefined =
+      mode === 'prepare' ? undefined : parsePostReleaseInputs(repoRoot, dryRun);
 
     // Each mode gets only its own stage's inputs; the rest are ignored.
     const options: ReleaseStageOptions =
@@ -111,18 +119,10 @@ export async function run(): Promise<void> {
       core.setOutput('state-file', savedStateFile);
     }
 
-    // Prepare creates no tags, so GitHub releases only follow the stages
-    // that tag: full and finalize.
-    if (mode === 'prepare') {
+    // Prepare creates no tags, so it has no GitHub releases.
+    if (!postRelease) {
       return;
     }
-
-    const postRelease: PostReleaseOptions = {
-      repoRoot,
-      createReleases: parseBooleanInputWithDefault('create-releases', false),
-      excludeFromRelease: parseListInput('exclude-from-release'),
-      dryRun,
-    };
 
     const token = parseRequiredStringInput(
       'github-token',
@@ -153,4 +153,27 @@ export async function run(): Promise<void> {
       logger.debug("Stack trace", { stack: error.stack });
     }
   }
+}
+
+/**
+ * Reads the GitHub release inputs. With create-releases on, also checks the
+ * release-name template.
+ */
+function parsePostReleaseInputs(
+  repoRoot: string,
+  dryRun: boolean,
+): PostReleaseOptions {
+  const createReleases = parseBooleanInputWithDefault('create-releases', false);
+  const releaseName = parseStringInputWithDefault('release-name', '{tag}');
+  if (createReleases) {
+    validateReleaseName(releaseName);
+  }
+  return {
+    repoRoot,
+    createReleases,
+    excludeFromRelease: parseListInput('exclude-from-release'),
+    draftReleases: parseBooleanInputWithDefault('draft-releases', false),
+    releaseName,
+    dryRun,
+  };
 }

@@ -97,7 +97,7 @@ versu run --adapter gradle
 | `--prerelease-mode` | Generate pre-release versions instead of final versions | `false` | full, prepare |
 | `--prerelease-id <value>` | Pre-release identifier (e.g., alpha, beta, rc) | `alpha` | full, prepare |
 | `--bump-unchanged` | In prerelease mode, bump modules even when no changes are detected | `false` | full, prepare |
-| `--add-build-metadata` | Add build metadata with short SHA to all versions | `false` | full, prepare |
+| `--add-build-metadata` | Add build metadata with short SHA to the versions that change | `false` | full, prepare |
 | `--timestamp-versions` | Use timestamp-based prerelease identifiers (requires prerelease-mode) | `false` | full, prepare |
 | `--append-snapshot` | Add -SNAPSHOT suffix to all versions if supported by adapter | `false` | full, prepare |
 | `--generate-changelog` | Generate or update changelog files for changed modules | `true` | full, prepare |
@@ -106,6 +106,7 @@ versu run --adapter gradle
 | `--release-notes-filename <value>` | Filename for generated release notes | `RELEASE.md` | full, prepare |
 | `--tag-version-prefix <value>` | Prefix to add on tag versions (e.g., `v`) | - | full, prepare |
 | `--strip-module-prefix` | Strip module name from tags when the project has a single module | `false` | full, prepare |
+| `--tag-prereleases` | Tag pre-release versions too. -SNAPSHOT versions are never tagged | `false` | full, prepare |
 | `--push-changes` | Commit and push version changes and changelogs to remote | `true` | full, finalize |
 | `--create-tags` | Create git tags for new versions | `true` | full, finalize |
 | `--sequential-tag-push` | Push tags sequentially instead of all at once | `false` | full, finalize |
@@ -137,7 +138,7 @@ Generate timestamp-based pre-release versions for CI builds:
 versu run --prerelease-mode --prerelease-id alpha --timestamp-versions --add-build-metadata
 ```
 
-This generates versions like: `1.2.3-alpha.20251208.1530+abc1234`
+This generates versions like: `1.2.3-alpha.20251208.1530.0+abc1234`, where the trailing `0` is the pre-release counter
 
 ### Gradle SNAPSHOT Versions
 

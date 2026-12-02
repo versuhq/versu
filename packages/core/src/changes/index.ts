@@ -11,10 +11,10 @@ import { exists } from "../utils/file.js";
 import {
   getCurrentRepoUrl,
   getModuleTagName,
+  getModuleTagRegex,
   parseRepoUrl,
   parseTagName,
 } from "../git/index.js";
-import { isReleaseVersion } from "../semver/index.js";
 import { ModuleChangesConfig, VersuTemplateContext } from "../config/types.js";
 import { GitOptions } from "../git/types.js";
 import type { ChangesRendererResult } from "../services/changes-renderer.js";
@@ -123,16 +123,10 @@ export async function generateChangesForModules(
       prepend = false;
     }
 
-    const isRelease = isReleaseVersion(moduleResult.to);
-    const version = isRelease ? moduleResult.to : undefined;
-    const currentTag = isRelease
-      ? getModuleTagName(
-          moduleResult.name,
-          moduleResult.to,
-          tagVersionPrefix,
-          stripModulePrefix,
-        )
-      : undefined;
+    // Only versions that get a tag get a heading and a link to it. That's
+    // release versions, and pre-releases with tagPrereleases.
+    const currentTag = moduleResult.tagName;
+    const version = currentTag ? moduleResult.to : undefined;
     const previousTag = lastTag || undefined;
 
     const context: RenderContext = {
@@ -229,20 +223,31 @@ export async function generateRootChanges(
     prepend = false;
   }
 
-  const isRelease = isReleaseVersion(moduleResult.to);
-  const version = isRelease ? moduleResult.to : undefined;
-  const currentTag = isRelease
-    ? getModuleTagName(
-        moduleResult.name,
-        moduleResult.to,
-        tagVersionPrefix,
-        stripeModulePrefix,
-      )
-    : undefined;
+  // Only versions that get a tag get a heading and a link to it. That's
+  // release versions, and pre-releases with tagPrereleases.
+  const currentTag = moduleResult.tagName;
+  const version = currentTag ? moduleResult.to : undefined;
   const previousTag = lastTag || undefined;
+
+  // Each module's last tag, the start of its compare link in "Module
+  // Releases". Only the module's own tag: a module without any falls back to
+  // the repository's newest tag, which may belong to another module.
+  const modulePreviousTags: Record<string, string> = {};
+  for (const result of moduleResults) {
+    const { lastTag: moduleLastTag } = await getCommitsForModule(result.id);
+    const ownTag = getModuleTagRegex(
+      result.name,
+      tagVersionPrefix,
+      stripeModulePrefix,
+    );
+    if (moduleLastTag && ownTag.test(moduleLastTag)) {
+      modulePreviousTags[result.id] = moduleLastTag;
+    }
+  }
 
   const context: RenderContext = {
     moduleResults,
+    modulePreviousTags,
     version: version,
     previousTag: previousTag,
     previousTagVersion: previousTag

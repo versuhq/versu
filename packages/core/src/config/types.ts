@@ -56,6 +56,11 @@ export type VersuTemplateContext = {
   readonly previousTagVersion?: string;
   /** Every module's version change; root changelogs and release notes only. */
   readonly moduleResults?: readonly ModuleChangeResult[];
+  /**
+   * Each module's last tag before this release, by module id, for modules
+   * that have one. Root changelogs and release notes only.
+   */
+  readonly modulePreviousTags?: Readonly<Record<string, string>>;
   /** Builds a module's tag name with this release's tag naming settings. */
   readonly moduleTagName: (moduleName: string, version: string) => string;
 };

@@ -1,7 +1,13 @@
 import { promises as fs } from "fs";
 import * as path from "path";
 import type * as github from "@actions/github";
-import { logger, type ReleaseResult } from "@versu/core";
+import {
+  isReleaseVersion,
+  isValidVersionString,
+  logger,
+  type ModuleChangeResult,
+  type ReleaseResult,
+} from "@versu/core";
 
 /** An authenticated Octokit, as `getOctokit` from `@actions/github` returns it. */
 export type Octokit = ReturnType<typeof github.getOctokit>;
@@ -19,16 +25,21 @@ export class GitHubClient {
   /** Creates a release for an existing tag; without a body, GitHub generates the notes. */
   async createRelease(params: {
     tag: string;
+    name: string;
     body?: string;
-  }): Promise<{ url: string }> {
+    draft: boolean;
+    prerelease: boolean;
+  }): Promise<{ id: number; url: string }> {
     const { data } = await this.octokit.rest.repos.createRelease({
       ...this.context.repo,
       tag_name: params.tag,
-      name: params.tag,
+      name: params.name,
       body: params.body,
       generate_release_notes: params.body === undefined,
+      draft: params.draft,
+      prerelease: params.prerelease,
     });
-    return { url: data.html_url };
+    return { id: data.id, url: data.html_url };
   }
 }
 
@@ -38,6 +49,13 @@ export type PostReleaseOptions = {
   readonly createReleases: boolean;
   /** Module names that get no GitHub release. */
   readonly excludeFromRelease: ReadonlyArray<string>;
+  /** Create the releases as drafts, for a later job to publish. */
+  readonly draftReleases: boolean;
+  /**
+   * The release title, with `{tag}`, `{version}` and `{module}` replaced.
+   * Check it first with {@link validateReleaseName}.
+   */
+  readonly releaseName: string;
   /** Only log what would be done, for the tags the release would create. */
   readonly dryRun: boolean;
 };
@@ -45,8 +63,60 @@ export type PostReleaseOptions = {
 export type CreatedRelease = {
   readonly moduleId: string;
   readonly tag: string;
+  /** The release's id, for a later job to update it (e.g. publish a draft). */
+  readonly id: number;
   readonly url: string;
+  readonly draft: boolean;
 };
+
+/** The placeholders a release name template may use. */
+export const RELEASE_NAME_PLACEHOLDERS = ["tag", "version", "module"] as const;
+
+type ReleaseNameValues = Record<
+  (typeof RELEASE_NAME_PLACEHOLDERS)[number],
+  string
+>;
+
+const PLACEHOLDER = /\{([^{}]*)\}/g;
+
+/**
+ * Checks a release name template before anything is released, so a typo
+ * such as `{verison}` fails the run instead of titling every release with it.
+ * @throws If the template uses a placeholder other than {tag}, {version} and {module}
+ */
+export function validateReleaseName(template: string): void {
+  const known: ReadonlyArray<string> = RELEASE_NAME_PLACEHOLDERS;
+  const unknown = [...template.matchAll(PLACEHOLDER)]
+    .map(([placeholder, key]) => ({ placeholder, key }))
+    .filter(({ key }) => !known.includes(key!))
+    .map(({ placeholder }) => placeholder);
+  if (unknown.length > 0) {
+    throw new Error(
+      `Unknown placeholder(s) in release-name: ${unknown.join(", ")}. Expected ${RELEASE_NAME_PLACEHOLDERS.map((key) => `{${key}}`).join(", ")}`,
+    );
+  }
+}
+
+/** The release title: the template with its placeholders replaced. */
+export function renderReleaseName(
+  template: string,
+  values: ReleaseNameValues,
+): string {
+  return template.replace(PLACEHOLDER, (placeholder, key: string) =>
+    Object.hasOwn(values, key)
+      ? values[key as keyof ReleaseNameValues]
+      : placeholder,
+  );
+}
+
+/**
+ * Whether a version is a pre-release: valid semver with a pre-release part
+ * (`1.2.0-rc.1`, `1.2.0-SNAPSHOT`). Build metadata alone (`1.2.0+abc`) is
+ * not one, and neither is a version that isn't semver.
+ */
+export function isPrereleaseVersion(version: string): boolean {
+  return isValidVersionString(version) && !isReleaseVersion(version);
+}
 
 export type PostReleaseResult = {
   readonly createdReleases: CreatedRelease[];
@@ -93,7 +163,8 @@ export class PostReleaseRunner {
     }
 
     for (const { moduleId, tag } of tags) {
-      const moduleName = moduleNameOf(result, moduleId);
+      const change = changeOf(result, moduleId);
+      const moduleName = change?.name ?? moduleId;
 
       if (options.excludeFromRelease.includes(moduleName)) {
         logger.info(
@@ -102,14 +173,44 @@ export class PostReleaseRunner {
             : "Skipping GitHub release, module is excluded",
           { tag, module: moduleName },
         );
-      } else if (dryRun) {
-        logger.info("Would create GitHub release", { tag });
+        continue;
+      }
+
+      // Every tagged module is a changed one, so the tag is only a fallback.
+      const version = change?.to ?? tag;
+      const name = renderReleaseName(options.releaseName, {
+        tag,
+        version,
+        module: moduleName,
+      });
+      const draft = options.draftReleases;
+      const prerelease = isPrereleaseVersion(version);
+
+      if (dryRun) {
+        logger.info("Would create GitHub release", {
+          tag,
+          name,
+          draft,
+          prerelease,
+        });
       } else {
         try {
           const body = await releaseNotesOf(result, moduleId, options.repoRoot);
-          const { url } = await this.client.createRelease({ tag, body });
-          createdReleases.push({ moduleId, tag, url });
-          logger.info("GitHub release created", { tag, url });
+          const { id, url } = await this.client.createRelease({
+            tag,
+            name,
+            body,
+            draft,
+            prerelease,
+          });
+          createdReleases.push({ moduleId, tag, id, url, draft });
+          logger.info("GitHub release created", {
+            tag,
+            name,
+            url,
+            draft,
+            prerelease,
+          });
         } catch (error) {
           failures.push(`GitHub release for ${tag}: ${reasonOf(error)}`);
         }
@@ -138,11 +239,11 @@ function tagsOf(
   );
 }
 
-function moduleNameOf(result: ReleaseResult, moduleId: string): string {
-  return (
-    result.changedModules.find((change) => change.id === moduleId)?.name ??
-    moduleId
-  );
+function changeOf(
+  result: ReleaseResult,
+  moduleId: string,
+): ModuleChangeResult | undefined {
+  return result.changedModules.find((change) => change.id === moduleId);
 }
 
 /** The module's release notes, or `undefined` when none were generated. */

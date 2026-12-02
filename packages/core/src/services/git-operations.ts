@@ -8,6 +8,8 @@ import {
   createTag,
   pushTags,
   pushTag,
+  RELEASE_COMMIT_SUBJECT_PREFIX,
+  RELEASE_COMMIT_TRAILER,
 } from "../git/index.js";
 
 /** Settings every git operation needs. */
@@ -128,9 +130,9 @@ export class GitOperations {
       return createdTags;
     }
 
-    // Only release versions are tagged: prepare gives a change a tag name
-    // only when its new version has no pre-release part (no `-beta.0`, no
-    // `-SNAPSHOT`), so this follows the versions actually produced.
+    // Only changes with a tag name get tagged. Prepare sets one for release
+    // versions, and for pre-release versions (`-beta.0`) when tagPrereleases
+    // is on. `-SNAPSHOT` versions never get one.
     const releases = moduleChangeResults.flatMap((change) =>
       change.declaredVersion && change.tagName
         ? [{ change, tag: change.tagName }]
@@ -192,16 +194,25 @@ export class GitOperations {
     return createdTags;
   }
 
+  /**
+   * The release commit's message: a subject, and a trailer per released
+   * module, which marks the commit as Versu's own so later runs don't count
+   * it as a change.
+   */
   private createCommitMessage(
     moduleChangeResults: ModuleChangeResult[],
   ): string {
     const singleChange =
       moduleChangeResults.length === 1 ? moduleChangeResults[0] : undefined;
 
-    if (singleChange) {
-      return `chore(release): ${singleChange.name} ${singleChange.to}`;
-    }
+    const subject = singleChange
+      ? `${RELEASE_COMMIT_SUBJECT_PREFIX} ${singleChange.name} ${singleChange.to}`
+      : `${RELEASE_COMMIT_SUBJECT_PREFIX} update ${moduleChangeResults.length} modules`;
 
-    return `chore(release): update ${moduleChangeResults.length} modules`;
+    const trailers = moduleChangeResults.map(
+      (change) => `${RELEASE_COMMIT_TRAILER}: ${change.name} ${change.to}`,
+    );
+
+    return `${subject}\n\n${trailers.join("\n")}`;
   }
 }

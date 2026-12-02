@@ -66,9 +66,42 @@ permissions:
           create-releases: true
           # Optional - module names that get no GitHub release
           # exclude-from-release: my-internal-module
+          # Optional - release title, default "{tag}"
+          # release-name: "Acme {version}"
 ```
 
+Each release is titled after its tag. Set `release-name` to a template to title it differently: `{tag}`, `{version}` and `{module}` (the module's name) are replaced, so `release-name: "Acme {version}"` gives "Acme 0.10.0".
+
 To publish, trigger your publish workflow from the tags or the releases (`on: push: tags` or `on: release`). Tags and releases created with the default `GITHUB_TOKEN` trigger no workflows, so give the release job a personal access token or a GitHub App token: on `actions/checkout` (`token:`) for the tag pushes, and as `github-token` for the releases. The action pushes tags one at a time, dependencies first, so each tag gets its own event. See [GitHub Releases and Publishing](https://versuhq.github.io/tools/github-action#github-releases-and-publishing).
+
+To attach files to the releases before anyone sees them, such as installers built by the tag-triggered workflow, set `draft-releases: true`. The action creates each release as a draft, and the publish workflow uploads its files and then publishes it:
+
+```yaml
+# .github/workflows/publish.yml, on: push: tags, with permissions: contents: write
+      # Versu pushes all the tags before it creates the drafts
+      - name: Wait for the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          for i in $(seq 30); do
+            gh release view "$TAG" > /dev/null 2>&1 && exit 0
+            sleep 10
+          done
+          echo "No release for $TAG after 5 minutes" >&2
+          exit 1
+
+      - run: npm ci && npm run dist # builds the installers into dist/
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$TAG" dist/* --clobber
+          gh release edit "$TAG" --draft=false
+```
+
+Each draft's `id` is also in the `created-releases` output. See [Draft Releases](https://versuhq.github.io/tools/github-action#draft-releases).
 
 ### Adapter Auto-Detection
 
@@ -120,6 +153,8 @@ jobs:
           bump-unchanged: true
 ```
 
+Pre-release versions aren't tagged by default, so they get no GitHub releases. To tag release candidates and publish them as GitHub pre-releases, add `tag-prereleases: true` (with `create-releases: true`). See [Tagging Pre-releases](https://versuhq.github.io/guide/config/prerelease#tagging-pre-releases).
+
 ### Timestamp-based Versions
 
 For time-based unique versions (useful for CI/CD pipelines):
@@ -155,9 +190,10 @@ jobs:
           add-build-metadata: true
 ```
 
-This generates versions like: `1.2.3-alpha.20251208.1530+abc1234` where:
+This generates versions like: `1.2.3-alpha.20251208.1530.0+abc1234` where:
 
-- `alpha.20251208.1530` is the timestamp-based prerelease identifier (YYYYMMDD.HHMM format)
+- `alpha.20251208.1530` is the timestamp-based prerelease identifier (YYYYMMDD.HHMM format, with no leading zero in the time: `915` for 09:15)
+- `0` is the pre-release counter. A new timestamp starts it again at `0`, and a second run in the same minute gets `1`
 - `abc1234` is the short SHA build metadata
 
 ### SNAPSHOT Versions
@@ -191,6 +227,8 @@ jobs:
 
 This applies `-SNAPSHOT` suffix to **all** module versions, generating versions like: `1.2.3-SNAPSHOT`, `2.1.0-SNAPSHOT`
 
+Can't be combined with `add-build-metadata` when the adapter supports snapshots, since snapshot versions are already unique per build when published.
+
 ## Action Inputs
 
 | Input | Description | Default |
@@ -198,7 +236,7 @@ This applies `-SNAPSHOT` suffix to **all** module versions, generating versions 
 | `prerelease-mode` | Generate pre-release versions | `false` |
 | `prerelease-id` | Pre-release identifier | `alpha` |
 | `bump-unchanged` | Bump modules with no changes in prerelease mode | `false` |
-| `add-build-metadata` | Add build metadata with short SHA to all versions | `false` |
+| `add-build-metadata` | Add build metadata with short SHA to the versions that change | `false` |
 | `timestamp-versions` | Use timestamp-based prerelease identifiers (e.g., alpha.20251208.1530) | `false` |
 | `append-snapshot` | Add -SNAPSHOT suffix to all versions if supported by adapter (e.g. `gradle`) | `false` |
 | `create-tags` | Create Git tags for bumped versions | `true` |
@@ -211,9 +249,15 @@ This applies `-SNAPSHOT` suffix to **all** module versions, generating versions 
 | `changelog-filename` | Filename for generated changelog | `CHANGELOG.md` |
 | `release-notes-filename` | Filename for generated release notes | `RELEASE.md` |
 | `strip-module-prefix` | Strip module name from tags when the project has a single module | `false` |
+| `tag-prereleases` | Tag pre-release versions too (`-SNAPSHOT` versions never are) | `false` |
 | `tag-version-prefix` | Prefix to add on tag versions (e.g., `v`) | `` |
 | `mode` | `full`, `prepare` or `finalize` (see [Two-Stage Release](#two-stage-release)) | `full` |
 | `state-file` | Release state file shared by `prepare` and `finalize` | `.git/versu/release-state.json` |
+| `create-releases` | Create a GitHub release for each created tag (`full` and `finalize` modes) | `false` |
+| `exclude-from-release` | Module names that get no GitHub release, separated by commas or newlines | `` |
+| `draft-releases` | Create the GitHub releases as drafts, for a later job to publish | `false` |
+| `release-name` | GitHub release title template, with `{tag}`, `{version}` and `{module}` | `{tag}` |
+| `github-token` | Token used to create GitHub releases | `${{ github.token }}` |
 
 ## Action Outputs
 
@@ -226,6 +270,7 @@ This applies `-SNAPSHOT` suffix to **all** module versions, generating versions 
 | `changelog-paths` | JSON array of `{ moduleId, path }` of generated changelog files |
 | `release-notes-paths` | JSON array of `{ moduleId, path }` of generated release notes files |
 | `state-file` | Path of the saved release state (`prepare` mode only, empty in dry-run) |
+| `created-releases` | JSON array of `{ moduleId, tag, id, url, draft }` of created GitHub releases (with `create-releases`). A draft's `url` only works until the draft is published. Its `id` and `tag` stay the same |
 
 ### Using Outputs
 
@@ -254,7 +299,7 @@ The action automatically handles git operations as part of the versioning workfl
 By default (`push-changes: true`), the action will:
 
 1. **Generate** version updates and changelogs
-2. **Commit** all changed files with message `chore(release): <module> <version>`, or `chore(release): update <N> modules` when several modules change
+2. **Commit** all changed files with message `chore(release): <module> <version>`, or `chore(release): update <N> modules` when several modules change. The message ends with a `Versu-Release: <module> <version>` trailer per released module, so later runs don't count the commit as a change
 3. **Push** changes to the remote repository
 4. **Create and push** version tags (if `create-tags: true`)
 
@@ -301,7 +346,7 @@ To update files that depend on the new version (generated sources, lockfiles, do
     mode: finalize         # commit everything, push, tag
 ```
 
-Naming and versioning inputs (`tag-version-prefix`, `prerelease-mode`, ...) belong on `prepare`; finalize reuses what prepare saved. Git inputs (`push-changes`, `create-tags`, `commit-release-notes`) belong on `finalize`. Finalize stops without committing if HEAD moved or a version on disk no longer matches the plan. See the [Two-Stage Release guide](https://versuhq.github.io/guide/advanced/two-stage-release) for details.
+Naming and versioning inputs (`tag-version-prefix`, `prerelease-mode`, ...) belong on `prepare`. Finalize reuses what prepare saved. Git and GitHub release inputs (`push-changes`, `create-tags`, `commit-release-notes`, `create-releases`, `draft-releases`, `release-name`, ...) belong on `finalize`. Finalize stops without committing if HEAD moved or a version on disk no longer matches the plan. See the [Two-Stage Release guide](https://versuhq.github.io/guide/advanced/two-stage-release) for details.
 
 ### Git Configuration Requirements
 

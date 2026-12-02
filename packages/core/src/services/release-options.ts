@@ -58,6 +58,11 @@ export type PrepareOptions = {
   readonly tagVersionPrefix?: string;
   /** Leave the module name out of tags (single-module projects). Default `false`. */
   readonly stripModulePrefix?: boolean;
+  /**
+   * Tag pre-release versions (`1.2.0-rc.1`) too. `-SNAPSHOT` versions are
+   * never tagged. Default `false`.
+   */
+  readonly tagPrereleases?: boolean;
 };
 
 /** Options for picking up a prepared release from its state file (`Versu.resume`). */
@@ -140,6 +145,7 @@ const prepareOptionsSchema = z.object({
   releaseNotesFilename: z.string().min(1).default("RELEASE.md"),
   tagVersionPrefix: z.string().default(""),
   stripModulePrefix: z.boolean().default(false),
+  tagPrereleases: z.boolean().default(false),
 } satisfies ShapeOf<PrepareOptions>) satisfies z.ZodType<
   ResolvedPrepareOptions,
   PrepareOptions

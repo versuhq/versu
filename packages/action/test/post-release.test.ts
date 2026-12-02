@@ -6,6 +6,9 @@ import { initLogger, type Logger, type ModuleChangeResult, type ReleaseResult } 
 import {
   GitHubClient,
   PostReleaseRunner,
+  isPrereleaseVersion,
+  renderReleaseName,
+  validateReleaseName,
   type GitHubContext,
   type Octokit,
   type PostReleaseOptions,
@@ -35,6 +38,8 @@ describe('post-release steps', () => {
     repoRoot: tmp,
     createReleases: true,
     excludeFromRelease: [],
+    draftReleases: false,
+    releaseName: '{tag}',
     dryRun: false,
     ...overrides,
   });
@@ -95,6 +100,8 @@ describe('post-release steps', () => {
           name: 'core@1.1.0',
           body: '# core notes\n',
           generate_release_notes: false,
+          draft: false,
+          prerelease: false,
         },
       ],
       [
@@ -105,14 +112,58 @@ describe('post-release steps', () => {
           name: 'app@1.1.0',
           body: undefined,
           generate_release_notes: true,
+          draft: false,
+          prerelease: false,
         },
       ],
     ]);
     expect(createdReleases).toEqual([
-      { moduleId: ':core', tag: 'core@1.1.0', url: 'https://github.test/releases/core@1.1.0' },
-      { moduleId: ':app', tag: 'app@1.1.0', url: 'https://github.test/releases/app@1.1.0' },
+      { moduleId: ':core', tag: 'core@1.1.0', id: 1, url: 'https://github.test/releases/core@1.1.0', draft: false },
+      { moduleId: ':app', tag: 'app@1.1.0', id: 2, url: 'https://github.test/releases/app@1.1.0', draft: false },
     ]);
     expect(failures).toEqual([]);
+  });
+
+  it('creates drafts with draft-releases, and reports them as drafts', async () => {
+    const { createdReleases } = await run({ draftReleases: true });
+
+    for (const [params] of octokit.rest.repos.createRelease.mock.calls) {
+      expect(params).toMatchObject({ draft: true });
+    }
+    expect(createdReleases.map(({ tag, id, draft }) => ({ tag, id, draft }))).toEqual([
+      { tag: 'core@1.1.0', id: 1, draft: true },
+      { tag: 'app@1.1.0', id: 2, draft: true },
+    ]);
+  });
+
+  it('titles each release from the release-name template', async () => {
+    await run({ releaseName: '{module} {version} ({tag})' });
+
+    expect(octokit.rest.repos.createRelease.mock.calls.map(([params]) => params.name)).toEqual([
+      '@acme/core 1.1.0 (core@1.1.0)',
+      '@acme/app 1.1.0 (app@1.1.0)',
+    ]);
+  });
+
+  it('marks the release of a pre-release version as a pre-release', async () => {
+    result = {
+      ...result,
+      changedModules: [
+        { ...change(':core', '@acme/core', 'core@1.2.0-rc.1'), to: '1.2.0-rc.1', isRelease: false },
+        result.changedModules[1]!,
+      ],
+      createdTags: [
+        { moduleId: ':core', tag: 'core@1.2.0-rc.1' },
+        { moduleId: ':app', tag: 'app@1.1.0' },
+      ],
+    };
+
+    await run({ releaseName: '{module} {version}' });
+
+    expect(octokit.rest.repos.createRelease.mock.calls.map(([params]) => [params.name, params.prerelease])).toEqual([
+      ['@acme/core 1.2.0-rc.1', true],
+      ['@acme/app 1.1.0', false],
+    ]);
   });
 
   it('skips the release of an excluded module', async () => {
@@ -151,8 +202,44 @@ describe('post-release steps', () => {
     expect(octokit.rest.repos.createRelease).not.toHaveBeenCalled();
     expect({ createdReleases, failures }).toEqual({ createdReleases: [], failures: [] });
     expect(logs).toEqual([
-      'Would create GitHub release {"tag":"core@1.1.0"}',
+      'Would create GitHub release {"tag":"core@1.1.0","name":"core@1.1.0","draft":false,"prerelease":false}',
       'Would skip GitHub release, module is excluded {"tag":"app@1.1.0","module":"@acme/app"}',
     ]);
+  });
+});
+
+describe('pre-release versions', () => {
+  it.each([
+    ['1.2.0-rc.1', true],
+    ['1.2.0-alpha.0', true],
+    ['1.2.0-alpha.20261201.1200+abc1234', true],
+    ['1.2.0-SNAPSHOT', true],
+    ['1.2.0', false],
+    ['1.2.0+abc1234', false],
+    ['not-a-version', false],
+  ])('%s is a pre-release: %s', (version, expected) => {
+    expect(isPrereleaseVersion(version)).toBe(expected);
+  });
+});
+
+describe('release name templates', () => {
+  const values = { tag: 'kumi@0.10.0', version: '0.10.0', module: 'kumi' };
+
+  it('replaces every placeholder, as often as it appears', () => {
+    expect(renderReleaseName('Kumi {version}', values)).toBe('Kumi 0.10.0');
+    expect(renderReleaseName('{module} {version} / {version}', values)).toBe('kumi 0.10.0 / 0.10.0');
+    expect(renderReleaseName('{tag}', values)).toBe('kumi@0.10.0');
+  });
+
+  it('accepts the known placeholders and plain text', () => {
+    expect(() => validateReleaseName('{module} {version} ({tag})')).not.toThrow();
+    expect(() => validateReleaseName('Kumi')).not.toThrow();
+  });
+
+  it('rejects unknown placeholders, naming them', () => {
+    expect(() => validateReleaseName('Kumi {verison} {name}')).toThrow(
+      'Unknown placeholder(s) in release-name: {verison}, {name}. Expected {tag}, {version}, {module}',
+    );
+    expect(() => validateReleaseName('{constructor}')).toThrow(/\{constructor\}/);
   });
 });

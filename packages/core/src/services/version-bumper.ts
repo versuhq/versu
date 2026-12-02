@@ -12,7 +12,8 @@ import {
 import { AdapterMetadata } from "./adapter-identifier.js";
 import { applySnapshotSuffix } from "../utils/versioning.js";
 import { Module } from "../adapters/project-information.js";
-import { Commit } from "conventional-commits-parser";
+import { getCurrentCommitSha, getShortSha } from "../git/index.js";
+import type { ModuleCommitInfo } from "./commit-analyzer.js";
 import type { VersuConfigWithDefaults } from "../config/types.js";
 import type {
   PrereleaseBumpType,
@@ -62,8 +63,6 @@ type ProcessingModuleChange = {
   reason: ChangeReason | "unchanged";
   /** Whether this module requires a version update. */
   needsProcessing: boolean;
-  /** Last commit. */
-  lastCommit?: Commit;
 };
 
 /**
@@ -91,7 +90,6 @@ export type ChangeReason =
   | "dependency" // Direct dependency changed
   | "cascade" // Transitive dependency changed
   | "prerelease-unchanged" // Included in prerelease despite no changes (bumpUnchanged enabled)
-  | "build-metadata" // Build metadata added only
   | "gradle-snapshot"; // Gradle snapshot suffix appended
 
 /**
@@ -119,7 +117,7 @@ export class VersionBumper {
    * @throws {Error} If git operations fail
    */
   async calculateVersionBumps(
-    moduleCommits: Map<string, { commits: Commit[]; lastTag: string | null }>,
+    moduleCommits: Map<string, ModuleCommitInfo>,
   ): Promise<ProcessedModuleChange[]> {
     logger.info("Calculating version bumps from commits");
 
@@ -135,7 +133,10 @@ export class VersionBumper {
     }
 
     // Step 1: Calculate initial bump types for all modules
-    const processingModuleChanges = this.calculateInitialBumps(moduleCommits);
+    const processingModuleChanges = this.calculateInitialBumps(
+      moduleCommits,
+      effectivePrereleaseId,
+    );
 
     // Step 2: Calculate cascade effects
     logger.info("Calculating cascade effects");
@@ -143,11 +144,18 @@ export class VersionBumper {
       processingModuleChanges,
     );
 
+    // The commit this run builds from, the same for every changed module, so
+    // each new version traces back to it (dependency changes included)
+    const shortSha = this.options.addBuildMetadata
+      ? getShortSha(await getCurrentCommitSha({ cwd: this.options.repoRoot }))
+      : undefined;
+
     // Step 3: Apply version calculations and transformations
     logger.info("Calculating actual versions");
     const processedModuleChanges = this.applyVersionCalculations(
       cascadedChanges,
       effectivePrereleaseId,
+      shortSha,
     );
 
     // Step 4: Dependencies first, so tags, changelogs and anything that
@@ -169,29 +177,52 @@ export class VersionBumper {
    * **Processing Decision Logic**:
    * - Module has commits requiring bump: `needsProcessing = true, reason = 'commits'`
    * - Prerelease mode with bumpUnchanged: `needsProcessing = true, reason = 'prerelease-unchanged'`
-   * - Build metadata enabled: `needsProcessing = true, reason = 'build-metadata'`
    * - Otherwise: `needsProcessing = false, reason = 'unchanged'`
    *
+   * Build metadata alone doesn't make a module change: it's only added to
+   * versions that change for one of the reasons above.
+   *
+   * A module whose current pre-release was tagged, with nothing to bump
+   * since that tag, counts as unchanged (see {@link isUnchangedSinceVersionTag}).
+   *
    * @param moduleCommits - Map of module IDs to their commits since last version.
+   * @param effectivePrereleaseId - The pre-release identifier this run uses.
    *
    * @returns Array of processing module changes for all modules in the registry
    */
   private calculateInitialBumps(
-    moduleCommits: Map<string, { commits: Commit[]; lastTag: string | null }>,
+    moduleCommits: Map<string, ModuleCommitInfo>,
+    effectivePrereleaseId: string,
   ): ProcessingModuleChange[] {
     const processingModuleChanges: ProcessingModuleChange[] = [];
 
     // Iterate through ALL modules in the registry
     for (const [projectId, projectInfo] of this.moduleRegistry.getModules()) {
-      const commits = moduleCommits.get(projectId)?.commits || [];
+      const commitInfo = moduleCommits.get(projectId);
+      const commits = commitInfo?.commits || [];
 
       // Determine bump type from commits only
       // Uses Conventional Commits spec to analyze commit types
-      const bumpType = calculateBumpFromCommits(
+      let bumpType = calculateBumpFromCommits(
         commits,
         this.options.config,
         this.options.prereleaseMode,
       );
+
+      if (
+        bumpType !== "none" &&
+        this.isUnchangedSinceVersionTag(
+          projectInfo,
+          commitInfo,
+          effectivePrereleaseId,
+        )
+      ) {
+        logger.info("No changes since the module's tagged pre-release", {
+          moduleId: projectId,
+          version: projectInfo.version.raw,
+        });
+        bumpType = "none";
+      }
 
       // Determine processing requirements and reason
       let reason: ChangeReason | "unchanged" = "unchanged";
@@ -205,10 +236,6 @@ export class VersionBumper {
         // Prerelease mode with bumpUnchanged - include modules with no changes
         needsProcessing = true;
         reason = "prerelease-unchanged";
-      } else if (this.options.addBuildMetadata) {
-        // Build metadata mode - all modules need updates for metadata
-        needsProcessing = true;
-        reason = "build-metadata";
       }
 
       // Create module change for ALL modules - processing flag determines behavior
@@ -219,11 +246,47 @@ export class VersionBumper {
         bumpType: bumpType,
         reason: reason,
         needsProcessing: needsProcessing,
-        lastCommit: commits[0],
       });
     }
 
     return processingModuleChanges;
+  }
+
+  /**
+   * Whether a pre-release run has nothing new for a module. Every pre-release
+   * run sees all changes since the last stable release, so they alone always
+   * call for a bump. When the module's current pre-release was tagged and no
+   * commit since that tag calls for one, a new pre-release would only repeat
+   * it. A run with another identifier (`beta` to `rc`) still bumps.
+   */
+  private isUnchangedSinceVersionTag(
+    projectInfo: Module,
+    commitInfo: ModuleCommitInfo | undefined,
+    effectivePrereleaseId: string,
+  ): boolean {
+    if (
+      !this.options.prereleaseMode ||
+      commitInfo?.sinceVersionTag === undefined
+    ) {
+      return false;
+    }
+
+    // The identifier without the counter: `rc` for 1.1.0-rc.1
+    const identifiers = [...projectInfo.version.prerelease];
+    if (typeof identifiers.at(-1) === "number") {
+      identifiers.pop();
+    }
+    if (identifiers.join(".") !== effectivePrereleaseId) {
+      return false;
+    }
+
+    return (
+      calculateBumpFromCommits(
+        commitInfo.sinceVersionTag.commits,
+        this.options.config,
+        true,
+      ) === "none"
+    );
   }
 
   /**
@@ -368,7 +431,7 @@ export class VersionBumper {
    * 1. **Commits + Regular Mode**: Bump semantic version normally
    * 2. **Commits + Prerelease Mode**: Bump to prerelease version
    * 3. **No Commits + Prerelease + bumpUnchanged**: Force prerelease bump
-   * 4. **Build Metadata Mode**: Append git SHA as metadata
+   * 4. **Build Metadata Mode**: Append git SHA as metadata to versions changed by 1-3
    * 5. **Snapshot Mode**: Append -SNAPSHOT suffix
    *
    * @param processingModuleChanges - All module changes with calculated bump types
@@ -377,14 +440,15 @@ export class VersionBumper {
    * @param effectivePrereleaseId - Prerelease identifier to use (may include timestamp).
    *                               Example: 'alpha', 'alpha.20251021143022'
    *
-   * @param shortSha - Optional git commit short SHA for build metadata.
-   *                  Example: 'a1b2c3d'
+   * @param shortSha - Short SHA of the commit the run builds from, for build
+   *                   metadata. Example: 'a1b2c3d'
    *
    * @returns Array of processed module changes ready for application (only modules with needsProcessing = true)
    */
   private applyVersionCalculations(
     processingModuleChanges: ProcessingModuleChange[],
     effectivePrereleaseId: string,
+    shortSha?: string,
   ): ProcessedModuleChange[] {
     const processedModuleChanges: ProcessedModuleChange[] = [];
 
@@ -414,13 +478,10 @@ export class VersionBumper {
             effectivePrereleaseId,
           );
         }
-        // Scenario 4: reason === 'build-metadata' or 'unchanged' - no version bump, keep fromVersion
-
-        // Add build metadata if enabled (applies to all scenarios)
+        // Add build metadata if enabled, to the version changed above
         // Build metadata doesn't affect version precedence per semver spec
-        if (this.options.addBuildMetadata && change.lastCommit?.sha) {
-          // TODO lastCommit sha should be short SHA
-          newVersion = addBuildMetadata(newVersion, change.lastCommit.sha);
+        if (shortSha) {
+          newVersion = addBuildMetadata(newVersion, shortSha);
         }
       }
 

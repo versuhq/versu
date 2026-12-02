@@ -93,21 +93,22 @@ export function moduleReleases(
   context: ChangesTemplateContext,
   includeRoot: boolean,
 ): string | false {
-  const { moduleResults, repoUrl, moduleTagName } = context;
+  const { moduleResults, modulePreviousTags, repoUrl } = context;
   const entries = list(
     moduleResults?.filter(
       (result) =>
         result.declaredVersion && (includeRoot || result.type !== "root"),
     ),
-    ({ name, path, from, to, isRelease }) => {
-      const version = isRelease
+    ({ id, name, path, to, tagName }) => {
+      // Only versions that get a tag have a version and a link: compared
+      // with the module's last tag, or its release when it has none.
+      const previousTag = modulePreviousTags?.[id];
+      const version = tagName
         ? linkOrText(
             to,
-            compareUrl(
-              repoUrl,
-              moduleTagName(name, from),
-              moduleTagName(name, to),
-            ),
+            previousTag
+              ? compareUrl(repoUrl, previousTag, tagName)
+              : releaseUrl(repoUrl, tagName),
           )
         : "Unreleased";
       return `${link(name, url(path, "CHANGELOG.md"))} - ${version}`;
