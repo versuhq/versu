@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import * as core from '@actions/core';
 import * as github from '@actions/github';
 import {
@@ -39,8 +41,12 @@ export async function run(): Promise<void> {
     
     logger.info("Starting action", { package: PACKAGE_NAME, version: VERSION });    
     
-    // Get repository root (GitHub Actions sets GITHUB_WORKSPACE)
-    const repoRoot = process.env.GITHUB_WORKSPACE || process.cwd();
+    // working-directory is relative to the workspace (GitHub Actions sets GITHUB_WORKSPACE)
+    const workspace = process.env.GITHUB_WORKSPACE || process.cwd();
+    const repoRoot = path.resolve(workspace, parseStringInputWithDefault('working-directory', '.'));
+    if (!fs.statSync(repoRoot, { throwIfNoEntry: false })?.isDirectory()) {
+      throw new Error(`working-directory "${repoRoot}" is not a directory`);
+    }
     
     // Empty inputs count as "not set", so core's defaults apply.
     const mode = (parseStringInput('mode') ?? 'full') as ReleaseMode;

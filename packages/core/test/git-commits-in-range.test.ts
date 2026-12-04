@@ -62,3 +62,70 @@ describe('getCommitsInRange', () => {
     );
   });
 });
+
+describe('getCommitsInRange in a project below the top of the repository', () => {
+  let repo: string;
+
+  beforeAll(() => {
+    repo = fs.mkdtempSync(path.join(os.tmpdir(), 'versu-subdirectory-'));
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'pipe' });
+    git('init', '-q');
+    const commit = (message: string, ...files: string[]) => {
+      for (const file of files) {
+        fs.mkdirSync(path.join(repo, path.dirname(file)), { recursive: true });
+        fs.appendFileSync(path.join(repo, file), `${message}\n`);
+      }
+      git('add', '-A');
+      git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message);
+    };
+    commit('chore: add readme', 'README.md');
+    commit('feat(web): add page', 'web/page.html');
+    commit('fix(api): handle errors', 'api/App.kt');
+    git('-c', 'tag.gpgsign=false', 'tag', 'v1.0.0');
+    commit('feat(lib): add helper', 'api/lib/Helper.kt');
+    commit('feat(web): add footer', 'web/page.html');
+    commit('feat: change web and api', 'web/page.html', 'api/App.kt');
+  });
+
+  afterAll(() => {
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  const headers = (commits: { header?: string | null }[]) => commits.map((commit) => commit.header);
+
+  it('leaves out commits that only touch other directories of the repository', async () => {
+    const commits = await getCommitsInRange('', '.', { cwd: path.join(repo, 'api') });
+
+    expect(headers(commits)).toEqual(['feat: change web and api', 'feat(lib): add helper', 'fix(api): handle errors']);
+  });
+
+  it('leaves out commits that only touch other directories, with no path filter', async () => {
+    const commits = await getCommitsInRange('', undefined, { cwd: path.join(repo, 'api') });
+
+    expect(headers(commits)).toEqual(['feat: change web and api', 'feat(lib): add helper', 'fix(api): handle errors']);
+  });
+
+  it('excludes child modules relative to the project, not to the repository', async () => {
+    const commits = await getCommitsInRange('', '.', { cwd: path.join(repo, 'api') }, ['lib']);
+
+    expect(headers(commits)).toEqual(['feat: change web and api', 'fix(api): handle errors']);
+  });
+
+  it('resolves a module path relative to the project directory', async () => {
+    const commits = await getCommitsInRange('', 'lib', { cwd: path.join(repo, 'api') });
+
+    expect(headers(commits)).toEqual(['feat(lib): add helper']);
+  });
+
+  it('applies the range and the project directory together', async () => {
+    const commits = await getCommitsInRange('v1.0.0..HEAD', '.', { cwd: path.join(repo, 'api') });
+
+    expect(headers(commits)).toEqual(['feat: change web and api', 'feat(lib): add helper']);
+  });
+
+  it('keeps every directory of the repository for a project at its top', async () => {
+    const commits = await getCommitsInRange('', '.', { cwd: repo }, ['api']);
+
+    expect(headers(commits)).toEqual(['feat: change web and api', 'feat(web): add footer', 'feat(web): add page', 'chore: add readme']);
+  });
+});

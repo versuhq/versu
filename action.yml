@@ -9,8 +9,12 @@ inputs:
     description: "Release stage to run: 'full' (default) does everything in one step; 'prepare' writes versions, changelogs and release notes and saves a release state, without any git operations; 'finalize' commits, pushes and tags the prepared release, including any changes made by steps in between"
     required: false
     default: 'full'
+  working-directory:
+    description: "Directory of the project to version, relative to the workspace (e.g., 'api' when the build isn't at the repository root)"
+    required: false
+    default: '.'
   state-file:
-    description: 'Release state file shared by prepare and finalize (default: <git dir>/versu/release-state.json). Relative paths resolve against the repository root'
+    description: 'Release state file shared by prepare and finalize (default: <git dir>/versu/release-state.json). Relative paths resolve against working-directory'
     required: false
     default: ''
   prerelease-mode:

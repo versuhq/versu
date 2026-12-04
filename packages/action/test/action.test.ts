@@ -1,4 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import * as core from '@actions/core';
 import { runReleaseStage, type ReleaseResult } from '@versu/core';
 import { run } from '../src/action.js';
@@ -165,6 +168,49 @@ describe('GitHub Action', () => {
 
     expect(runReleaseStage).not.toHaveBeenCalled();
     expect(core.setFailed).toHaveBeenCalledWith(expect.stringMatching(/Invalid mode "publish"/));
+  });
+
+  describe('working-directory', () => {
+    let workspace: string;
+    const originalWorkspace = process.env.GITHUB_WORKSPACE;
+
+    beforeEach(() => {
+      workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'versu-workspace-'));
+      fs.mkdirSync(path.join(workspace, 'api'));
+      process.env.GITHUB_WORKSPACE = workspace;
+    });
+
+    afterEach(() => {
+      fs.rmSync(workspace, { recursive: true, force: true });
+      if (originalWorkspace === undefined) delete process.env.GITHUB_WORKSPACE;
+      else process.env.GITHUB_WORKSPACE = originalWorkspace;
+    });
+
+    it('versions the workspace by default', async () => {
+      await run();
+
+      expect(stageOptions().repoRoot).toBe(workspace);
+    });
+
+    it('versions the given directory, relative to the workspace', async () => {
+      inputs = { 'working-directory': 'api', 'create-releases': 'true' };
+
+      await run();
+
+      expect(stageOptions().repoRoot).toBe(path.join(workspace, 'api'));
+      expect(core.setFailed).not.toHaveBeenCalled();
+    });
+
+    it('fails without releasing when the directory does not exist', async () => {
+      inputs = { 'working-directory': 'web' };
+
+      await run();
+
+      expect(runReleaseStage).not.toHaveBeenCalled();
+      expect(core.setFailed).toHaveBeenCalledWith(
+        `Action failed: working-directory "${path.join(workspace, 'web')}" is not a directory`,
+      );
+    });
   });
 
   it('reports a failed release through setFailed', async () => {
