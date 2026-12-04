@@ -169,6 +169,10 @@ export async function getCommitsInRange(
     // Add path filter if provided and not root
     if (pathFilter && pathFilter !== ".") {
       args.push("--", pathFilter);
+    } else if (await isRepositorySubdirectory({ cwd })) {
+      // Without a path, git logs the whole repository, including the
+      // directories next to the project's
+      args.push("--", ".");
     } else if (excludePaths.length > 0) {
       // For root path, we still need to add the pathspec separator
       // when we have exclude patterns
@@ -201,6 +205,22 @@ export async function getCommitsInRange(
     logger.warning("Failed to get git commits", { error });
     return [];
   }
+}
+
+/**
+ * Whether the directory is below the top of its repository, such as a project
+ * in `api/` next to a frontend in `web/`.
+ * @param options - Git operation options
+ * @returns Promise resolving to `true` below the top, `false` at it
+ * @internal
+ */
+async function isRepositorySubdirectory(
+  options: GitOptions = {},
+): Promise<boolean> {
+  const { stdout } = await execa("git", ["rev-parse", "--show-prefix"], {
+    cwd: options.cwd || process.cwd(),
+  });
+  return stdout.trim() !== "";
 }
 
 /**
