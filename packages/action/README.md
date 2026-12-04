@@ -132,7 +132,9 @@ Versu versions the project at the root of the workspace. When the build lives in
     working-directory: api
 ```
 
-The path is relative to the workspace. Changelogs, release notes and a relative `state-file` are written under it, and only commits that touch it count towards the version. A step's `env` can't do this by setting `GITHUB_WORKSPACE`, because the runner overrides it.
+The path is relative to the workspace. Changelogs, release notes and a relative `state-file` are written under it, and only commits and uncommitted changes under it count towards the version and the release commit. A step's `env` can't do this by setting `GITHUB_WORKSPACE`, because the runner overrides it.
+
+Tags are the exception: they belong to the whole repository, and Versu takes the highest one that matches its tag name as the last release. When another project in the repository is versioned too, give each one its own `tag-version-prefix` (`api-v` and `web-v`, for example), so the projects don't read each other's tags as their last release.
 
 ### Pre-release Versions
 

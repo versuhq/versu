@@ -727,7 +727,8 @@ export async function isWorkingDirectoryClean(
   try {
     // Get machine-readable status output
     // --porcelain: Stable, easy-to-parse format
-    const { stdout } = await execa("git", ["status", "--porcelain"], {
+    // `-- .`: only the directory, not the rest of the repository
+    const { stdout } = await execa("git", ["status", "--porcelain", "--", "."], {
       cwd,
     });
 
@@ -1020,7 +1021,8 @@ export async function hasChangesToCommit(
   try {
     // Get machine-readable status output
     // --porcelain: Stable, easy-to-parse format
-    const { stdout } = await execa("git", ["status", "--porcelain"], {
+    // `-- .`: only the directory, which is all `addChangedFiles` stages
+    const { stdout } = await execa("git", ["status", "--porcelain", "--", "."], {
       cwd,
     });
 
