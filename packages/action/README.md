@@ -121,6 +121,19 @@ If auto-detection fails, Versu will throw an error asking you to explicitly spec
 
 If the specified adapter is not supported or not properly configured, Versu will provide a clear error message indicating the issue.
 
+### Project in a Subdirectory
+
+Versu versions the project at the root of the workspace. When the build lives in a subdirectory, such as a Gradle project in `api/` next to a frontend in `web/`, point `working-directory` at it:
+
+```yaml
+- name: Versu Semantic Evolution
+  uses: versuhq/versu@v6
+  with:
+    working-directory: api
+```
+
+The path is relative to the workspace. Changelogs, release notes and a relative `state-file` are written under it, and only commits that touch it count towards the version. A step's `env` can't do this by setting `GITHUB_WORKSPACE`, because the runner overrides it.
+
 ### Pre-release Versions
 
 For development builds or pre-release versions:
@@ -252,6 +265,7 @@ Can't be combined with `add-build-metadata` when the adapter supports snapshots,
 | `tag-prereleases` | Tag pre-release versions too (`-SNAPSHOT` versions never are) | `false` |
 | `tag-version-prefix` | Prefix to add on tag versions (e.g., `v`) | `` |
 | `mode` | `full`, `prepare` or `finalize` (see [Two-Stage Release](#two-stage-release)) | `full` |
+| `working-directory` | Directory of the project to version, relative to the workspace (see [Project in a Subdirectory](#project-in-a-subdirectory)) | `.` |
 | `state-file` | Release state file shared by `prepare` and `finalize` | `.git/versu/release-state.json` |
 | `create-releases` | Create a GitHub release for each created tag (`full` and `finalize` modes) | `false` |
 | `exclude-from-release` | Module names that get no GitHub release, separated by commas or newlines | `` |
