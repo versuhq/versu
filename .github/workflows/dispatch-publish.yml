@@ -1,20 +1,16 @@
 name: Publish
 
-# Runs for each published package's tag that a release pushes (the release
-# job pushes with a token whose pushes trigger workflows). Can also be run by
-# hand at a tag: gh workflow run dispatch-publish.yml --ref <tag>
+# The release job dispatches it at each tag it creates, and the job's `if:`
+# keeps only the published packages' tags. Can also be run by hand at a tag:
+# gh workflow run dispatch-publish.yml --ref <tag>
 on:
-  push:
-    tags:
-      - "@versu/core@*"
-      - "@versu/cli@*"
   workflow_dispatch:
 
 jobs:
   publish:
     name: Publish
     runs-on: ubuntu-latest
-    # A manual run must be at a package's tag
+    # Only at a published package's tag
     if: startsWith(github.ref_name, '@versu/core@') || startsWith(github.ref_name, '@versu/cli@')
 
     permissions:
