@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## 2026-12-21
+
+### 🚀 Module Releases
+
+* [versu](./CHANGELOG.md) - [5.0.1](https://github.com/versuhq/versu/compare/versu@5.0.0...versu@5.0.1)
+* [@versu/core](packages/core/CHANGELOG.md) - [6.0.1](https://github.com/versuhq/versu/compare/@versu/core@6.0.0...@versu/core@6.0.1)
+* [@versu/action](packages/action/CHANGELOG.md) - [6.0.1](https://github.com/versuhq/versu/compare/@versu/action@6.0.0...@versu/action@6.0.1)
+* [@versu/cli](packages/cli/CHANGELOG.md) - [6.0.1](https://github.com/versuhq/versu/compare/@versu/cli@6.0.0...@versu/cli@6.0.1)
+
+## 📝 Other Changes
+
+#### 📝 Documentation
+
+* Recommend dispatching publishing over a release token ([d6ba2ba](https://github.com/versuhq/versu/commit/d6ba2bac13af4ba227e4fb39c4e9ebe9dc07ded0)) (action)
+
+#### 🔁 CI
+
+* Dispatch publishing with the default token ([703c3af](https://github.com/versuhq/versu/commit/703c3af8947708a8d3123ecf27e5a35aed566962))
+
 ## 2026-12-02
 
 ### 🚀 Module Releases

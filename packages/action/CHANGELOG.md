@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Next Version Placeholder -->
 
+## [6.0.1](https://github.com/versuhq/versu/compare/@versu/action@6.0.0...@versu/action@6.0.1) - 2026-12-21
+
+### 📝 Documentation
+
+* Recommend dispatching publishing over a release token ([d6ba2ba](https://github.com/versuhq/versu/commit/d6ba2bac13af4ba227e4fb39c4e9ebe9dc07ded0)) (action)
+* Reference versuhq/versu@v6 in examples ([2395be4](https://github.com/versuhq/versu/commit/2395be4ff925774922fa6ce6f21c821fae073421)) (action)
+
 ## [6.0.0](https://github.com/versuhq/versu/compare/@versu/action@5.0.3...@versu/action@6.0.0) - 2026-12-02
 
 ### ✨ Features
