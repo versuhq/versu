@@ -102,7 +102,7 @@ inputs:
     required: false
     default: '{tag}'
   github-token:
-    description: "Token used to create GitHub releases. Releases created with the default token trigger no workflows; use a personal access token or a GitHub App token to trigger 'release' events"
+    description: "Token used to create GitHub releases. Releases created with the default token start no workflows, so publishing on 'release' events needs another token, preferably a GitHub App token"
     required: false
     default: ${{ github.token }}
 outputs:

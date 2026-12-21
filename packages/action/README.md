@@ -72,13 +72,30 @@ permissions:
 
 Each release is titled after its tag. Set `release-name` to a template to title it differently: `{tag}`, `{version}` and `{module}` (the module's name) are replaced, so `release-name: "Acme {version}"` gives "Acme 0.10.0".
 
-To publish, trigger your publish workflow from the tags or the releases (`on: push: tags` or `on: release`). Tags and releases created with the default `GITHUB_TOKEN` trigger no workflows, so give the release job a personal access token or a GitHub App token: on `actions/checkout` (`token:`) for the tag pushes, and as `github-token` for the releases. The action pushes tags one at a time, dependencies first, so each tag gets its own event. See [GitHub Releases and Publishing](https://versuhq.github.io/tools/github-action#github-releases-and-publishing).
+To publish, dispatch your publish workflow (`on: workflow_dispatch`) at each tag in the `created-tags` output. Tags and releases created with the default `GITHUB_TOKEN` start no workflows, but dispatches do, so this needs no secret, only `actions: write`:
+
+```yaml
+      # Runs even when a GitHub release failed: the tags are pushed by then
+      - name: Dispatch publishing
+        if: ${{ !cancelled() && steps.versu.outputs.created-tags != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAGS: ${{ steps.versu.outputs.created-tags }}
+        run: |
+          for tag in $(echo "$TAGS" | jq -r '.[].tag'); do
+            gh workflow run publish.yml --ref "$tag"
+          done
+```
+
+The release job needs another token only when the default branch requires pull requests or status checks, or when publishing runs on `on: push: tags` or `on: release`. Prefer a GitHub App token over a personal access token: pass it to `actions/checkout` (`token:`) for the pushes, and as `github-token` for the releases. See [GitHub Releases and Publishing](https://versuhq.github.io/tools/github-action#github-releases-and-publishing) and [When You Need a Token](https://versuhq.github.io/tools/github-action#when-you-need-a-token).
 
 To attach files to the releases before anyone sees them, such as installers built by the tag-triggered workflow, set `draft-releases: true`. The action creates each release as a draft, and the publish workflow uploads its files and then publishes it:
 
 ```yaml
-# .github/workflows/publish.yml, on: push: tags, with permissions: contents: write
-      # Versu pushes all the tags before it creates the drafts
+# .github/workflows/publish.yml, dispatched at the tag, with permissions: contents: write
+      # Needed only when publish.yml runs on tag pushes instead: Versu pushes
+      # all the tags before it creates the drafts
       - name: Wait for the draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -358,8 +375,6 @@ steps:
     with:
       # This is required to analyze commit history for version bumps
       fetch-depth: 0
-      # Or personal access token
-      token: ${{ secrets.GITHUB_TOKEN }}
   - name: Configure Git
     run: |
       git config --global user.name "github-actions[bot]"
@@ -764,13 +779,23 @@ jobs:
 If you get permission errors when pushing:
 
 1. Ensure `fetch-depth: 0` is set in checkout
-2. Use a token with write permissions:
+2. Ensure the job has `permissions: contents: write`
+3. If the default branch requires pull requests or status checks, `GITHUB_TOKEN` can't push to it. Check out with a GitHub App token that is on the bypass list of those rules:
 
    ```yaml
+   - uses: actions/create-github-app-token@v3
+     id: app-token
+     with:
+       client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+       private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+       permission-contents: write
    - uses: actions/checkout@v7
      with:
-       token: ${{ secrets.PAT_TOKEN }}  # Personal access token
+       fetch-depth: 0
+       token: ${{ steps.app-token.outputs.token }}
    ```
+
+   See [When You Need a Token](https://versuhq.github.io/tools/github-action#when-you-need-a-token).
 
 ### No Version Bump Detected
 
