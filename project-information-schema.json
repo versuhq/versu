@@ -1,46 +1,67 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Project Structure Information",
-  "description": "Schema for project structure information output",
+  "title": "Project Information",
+  "description": "Schema for the manual adapter's .versu/project-information.json file",
   "type": "object",
-  "patternProperties": {
-    ".*": {
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Location of this schema, for editors"
+    },
+    "capabilities": {
       "type": "object",
+      "description": "What the project supports",
       "properties": {
-        "name": {
-          "type": "string",
-          "description": "Name of the module"
-        },
-        "path": {
-          "type": "string",
-          "description": "Relative file system path to the module directory"
-        },
-        "version": {
-          "type": "string",
-          "description": "Current version of the module",
-          "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z-.]+)?$"
-        },
-        "affectedModules": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": ".*"
-          },
-          "description": "List of module ids that are affected when this module changes",
-          "uniqueItems": true
-        },
-        "type": {
-          "enum": ["root", "module"],
-          "description": "Type of the module (e.g., 'root', 'module')"
-        },
-        "declaredVersion": {
+        "supportsSnapshots": {
           "type": "boolean",
-          "description": "Indicates if the version is explicitly declared in the module's configuration"
+          "description": "Whether versions can carry a -SNAPSHOT suffix"
         }
       },
-      "required": ["name", "path", "affectedModules", "type", "declaredVersion"],
+      "required": ["supportsSnapshots"],
       "additionalProperties": true
+    },
+    "data": {
+      "type": "object",
+      "description": "The project's modules, keyed by module id (':' for the root)",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the module"
+          },
+          "path": {
+            "type": "string",
+            "description": "Relative file system path to the module directory"
+          },
+          "version": {
+            "type": "string",
+            "description": "Current version of the module",
+            "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z-.]+)?(\\+[0-9A-Za-z-.]+)?$"
+          },
+          "affectedModules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": ".*"
+            },
+            "description": "List of module ids that are affected when this module changes",
+            "uniqueItems": true
+          },
+          "type": {
+            "enum": ["root", "module"],
+            "description": "Type of the module (e.g., 'root', 'module')"
+          },
+          "declaredVersion": {
+            "type": "boolean",
+            "description": "Indicates if the version is explicitly declared in the module's configuration"
+          }
+        },
+        "required": ["name", "path", "affectedModules", "type", "declaredVersion"],
+        "additionalProperties": true
+      }
     }
   },
+  "required": ["capabilities", "data"],
   "additionalProperties": false
 }
